@@ -191,6 +191,28 @@ export default function App() {
   const hubMismatchCount = activeHubSummary.mismatch;
   const recentHubItems = activeHubSummary.recent;
 
+  const duplicateBagSet = useMemo(() => {
+    const seen = new Set<string>();
+    const dups = new Set<string>();
+    for (const item of items) {
+      const k = item.bagNumber.toUpperCase();
+      if (seen.has(k)) dups.add(k);
+      else seen.add(k);
+    }
+    return dups;
+  }, [items]);
+
+  const duplicateIncomingSet = useMemo(() => {
+    const seen = new Set<string>();
+    const dups = new Set<string>();
+    for (const item of incomingItems) {
+      const k = item.code.toUpperCase();
+      if (seen.has(k)) dups.add(k);
+      else seen.add(k);
+    }
+    return dups;
+  }, [incomingItems]);
+
   const handleSelectHub = (hubCode: string) => {
     setActiveHubCode(hubCode);
     showToast(`Hub aktif: ${hubCode}`);
@@ -212,8 +234,8 @@ export default function App() {
         playDuplicateWarningTone(soundEnabled);
         return {
           ok: false,
-          type: 'warning',
-          text: `Sudah ada di Hub ${existingHub}: ${bagNumber}`,
+          type: 'error',
+          text: `Duplikat! Sudah ada di Hub ${existingHub}: ${bagNumber}`,
         };
       }
     }
@@ -730,8 +752,8 @@ export default function App() {
       playDuplicateWarningTone(soundEnabled);
       return {
         ok: false,
-        type: 'warning',
-        text: `Duplikat: ${code} sudah discan di Incoming.`,
+        type: 'error',
+        text: `Duplikat! ${code} sudah discan di Incoming.`,
       };
     }
 
@@ -957,7 +979,7 @@ export default function App() {
 
       <main
         className={`mx-auto px-4 pt-4 space-y-4 ${
-          activeTab === 'scan' || activeTab === 'incoming' ? 'max-w-2xl' : 'max-w-5xl'
+          activeTab === 'scan' ? 'max-w-2xl' : 'max-w-5xl'
         }`}
       >
         {activeTab === 'scan' && (
@@ -1029,11 +1051,13 @@ export default function App() {
                 <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                   {recentHubItems.map((item, idx) => {
                     const isMismatch = item.matchStatus === 'mismatch';
+                    const isDuplicate = duplicateBagSet.has(item.bagNumber.toUpperCase());
+                    const isRed = isMismatch || isDuplicate;
                     return (
                       <div
                         key={item.id}
                         className={`px-4 py-2.5 flex items-center justify-between gap-2 ${
-                          isMismatch ? 'bg-rose-50/40' : ''
+                          isRed ? 'bg-rose-50/70' : ''
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -1041,9 +1065,20 @@ export default function App() {
                             {hubTotalCount - idx}.
                           </span>
                           <div className="min-w-0">
-                            <p className="font-mono text-xs sm:text-sm font-bold text-slate-900 truncate">
-                              {item.bagNumber}
-                            </p>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p
+                                className={`font-mono text-xs sm:text-sm font-bold truncate ${
+                                  isDuplicate ? 'text-rose-700' : 'text-slate-900'
+                                }`}
+                              >
+                                {item.bagNumber}
+                              </p>
+                              {isDuplicate && (
+                                <span className="shrink-0 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
+                                  Duplikat
+                                </span>
+                              )}
+                            </div>
                             <div className="flex items-center gap-2 text-[11px]">
                               {isMismatch ? (
                                 <span className="inline-flex items-center gap-1 text-rose-600 font-semibold">
@@ -1109,6 +1144,7 @@ export default function App() {
         {activeTab === 'incoming' && (
           <IncomingTab
             items={incomingItems}
+            duplicateCodeSet={duplicateIncomingSet}
             isHydrating={isHydrating}
             batchLabel={incomingBatchLabel}
             onChangeBatchLabel={setIncomingBatchLabel}
@@ -1130,6 +1166,7 @@ export default function App() {
           <SortirCrudTab
             hubs={hubs}
             items={items}
+            duplicateBagSet={duplicateBagSet}
             filterHub={sortirFilterHub}
             onChangeFilterHub={setSortirFilterHub}
             onAddManualItem={handleAddManualFromCrud}

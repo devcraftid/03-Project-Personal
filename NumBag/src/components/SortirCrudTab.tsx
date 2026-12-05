@@ -34,6 +34,7 @@ import { WhatsAppIcon } from './WhatsAppIcon';
 interface SortirCrudTabProps {
   hubs: HubItem[];
   items: OutboundBagItem[];
+  duplicateBagSet: Set<string>;
   filterHub: string;
   onChangeFilterHub: (hubCode: string) => void;
   onAddManualItem: (data: {
@@ -65,6 +66,7 @@ interface SortirCrudTabProps {
 export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
   hubs,
   items,
+  duplicateBagSet,
   filterHub,
   onChangeFilterHub,
   onAddManualItem,
@@ -320,6 +322,15 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
     return count;
   }, [filteredAndSorted]);
   const mismatchTotal = filteredAndSorted.length - matchTotal;
+
+  const duplicateTotal = useMemo(() => {
+    if (duplicateBagSet.size === 0) return 0;
+    let count = 0;
+    for (const item of filteredAndSorted) {
+      if (duplicateBagSet.has(item.bagNumber.toUpperCase())) count += 1;
+    }
+    return count;
+  }, [filteredAndSorted, duplicateBagSet]);
 
   const renderSortIndicator = (field: SortField) => {
     if (sortField !== field) {
@@ -597,6 +608,7 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
               const seqIdx = clickedSequence.indexOf(item.id);
               const isPicked = seqIdx >= 0;
               const isMismatch = item.matchStatus === 'mismatch';
+              const isDuplicate = duplicateBagSet.has(item.bagNumber.toUpperCase());
 
               return (
                 <div
@@ -609,8 +621,8 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
                   } ${
                     isPicked
                       ? 'bg-sky-50/70'
-                      : isMismatch
-                        ? 'bg-rose-50/30'
+                      : isDuplicate || isMismatch
+                        ? 'bg-rose-50/70'
                         : ''
                   }`}
                 >
@@ -637,9 +649,18 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
                       <span className="text-[11px] font-semibold text-slate-400">
                         #{item.sortOrder}
                       </span>
-                      <span className="font-mono text-sm font-bold text-slate-900 truncate">
+                      <span
+                        className={`font-mono text-sm font-bold truncate ${
+                          isDuplicate ? 'text-rose-700' : 'text-slate-900'
+                        }`}
+                      >
                         {item.bagNumber}
                       </span>
+                      {isDuplicate && (
+                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
+                          Duplikat
+                        </span>
+                      )}
                     </div>
 
                     <span className="shrink-0 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
@@ -841,6 +862,7 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
                   const seqIdx = clickedSequence.indexOf(item.id);
                   const isPicked = seqIdx >= 0;
                   const isMismatch = item.matchStatus === 'mismatch';
+                  const isDuplicate = duplicateBagSet.has(item.bagNumber.toUpperCase());
                   const zebraBg =
                     tableStyle === 'zebra' && rowIdx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
 
@@ -853,8 +875,8 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
                       className={`transition ${clickOrderMode ? 'cursor-pointer' : ''} ${
                         isPicked
                           ? 'bg-sky-50/80'
-                          : isMismatch
-                            ? 'bg-rose-50/45 hover:bg-rose-50/70'
+                          : isDuplicate || isMismatch
+                            ? 'bg-rose-50/70 hover:bg-rose-100/70'
                             : `${zebraBg} hover:bg-sky-50/45`
                       }`}
                     >
@@ -891,9 +913,18 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
                       </td>
 
                       <td
-                        className={`${cellPad} font-mono text-xs sm:text-sm font-bold text-slate-900 whitespace-nowrap ${cellBorder}`}
+                        className={`${cellPad} font-mono text-xs sm:text-sm font-bold whitespace-nowrap ${cellBorder} ${
+                          isDuplicate ? 'text-rose-700' : 'text-slate-900'
+                        }`}
                       >
-                        {item.bagNumber}
+                        <div className="inline-flex items-center gap-1.5">
+                          <span>{item.bagNumber}</span>
+                          {isDuplicate && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
+                              Duplikat
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td className={`${cellPad} whitespace-nowrap ${cellBorder}`}>
@@ -1009,6 +1040,9 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
               <span className="text-emerald-700 font-semibold">{matchTotal.toLocaleString('id-ID')} Sesuai</span>
               {mismatchTotal > 0 && (
                 <span className="text-rose-600 font-semibold">{mismatchTotal.toLocaleString('id-ID')} Salah Hub</span>
+              )}
+              {duplicateTotal > 0 && (
+                <span className="text-rose-700 font-bold">{duplicateTotal.toLocaleString('id-ID')} Duplikat</span>
               )}
             </div>
 
