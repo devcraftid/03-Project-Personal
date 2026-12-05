@@ -39,34 +39,22 @@ export interface AppUser {
   username: string;
   display_name: string;
   role: UserRole;
+  email?: string;
 }
 
 export interface AdminUserSummary {
   id: string;
   username: string;
   display_name: string;
-  role: UserRole;
+  login_token: string;
   is_active: boolean;
-  created_by_token: string | null;
+  expires_at: string | null;
   created_at: string;
   last_login_at: string | null;
   outbound_count: number;
   outbound_mismatch_count: number;
   incoming_count: number;
   hub_count: number;
-}
-
-export interface AdminTokenItem {
-  id: string;
-  token: string;
-  label: string;
-  role: UserRole;
-  assigned_username: string | null;
-  max_uses: number;
-  used_count: number;
-  is_active: boolean;
-  expires_at: string | null;
-  created_at: string;
 }
 
 export interface AdminRecentOutbound {

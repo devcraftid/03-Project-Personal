@@ -24,7 +24,7 @@ import {
   OutboundBagItem,
 } from './types';
 import { createDefaultHubs } from './data/defaultHubs';
-import { logoutSession, validateStoredSession } from './utils/auth';
+import { logoutCurrentUser, restoreCurrentUser } from './utils/auth';
 import {
   clearLegacyV1Data,
   generateId,
@@ -95,7 +95,7 @@ export default function App() {
     clearLegacyV1Data();
 
     let mounted = true;
-    void validateStoredSession()
+    void restoreCurrentUser()
       .then((validUser) => {
         if (!mounted) return;
         setUser(validUser);
@@ -113,7 +113,9 @@ export default function App() {
   }, []);
 
   const handleLogout = async () => {
-    await logoutSession();
+    if (user) {
+      await logoutCurrentUser(user.role);
+    }
     setUser(null);
   };
 
@@ -1597,7 +1599,7 @@ const NumBagWorkspace: React.FC<NumBagWorkspaceProps> = ({ user, onLogout }) => 
         )}
 
         {activeTab === 'admin' && user.role === 'admin' && (
-          <AdminTab currentUserId={userId} onNotify={showToast} />
+          <AdminTab onNotify={showToast} />
         )}
       </main>
 
