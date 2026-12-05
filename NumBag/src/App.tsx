@@ -41,9 +41,26 @@ import {
   dbDeleteItems,
   dbPutIncomingItems,
   dbPutItems,
+  dbReplaceAllIncomingItems,
+  dbReplaceAllItems,
   loadAllIncomingItemsFromDb,
   loadAllItemsFromDb,
 } from './utils/db';
+import {
+  fetchAllFromSupabase,
+  isSchemaMissingError,
+  subscribeNumBagRealtime,
+  syncClearIncoming,
+  syncClearOutbound,
+  syncDeleteHubs,
+  syncDeleteIncoming,
+  syncDeleteOutbound,
+  syncReplaceHubs,
+  syncUpsertHubs,
+  syncUpsertIncoming,
+  syncUpsertOutbound,
+  SyncStatus,
+} from './utils/supabaseSync';
 import { evaluateBagHubMatch } from './utils/hubMatcher';
 import { playDuplicateWarningTone, playScanSuccessTone } from './utils/sound';
 import { exportIncomingToExcel, exportToExcel } from './utils/excelExport';
@@ -55,6 +72,7 @@ import { IncomingTab } from './components/IncomingTab';
 import { SortirCrudTab } from './components/SortirCrudTab';
 import { HubCrudTab } from './components/HubCrudTab';
 import { ExcelExportModal } from './components/ExcelExportModal';
+import { SupabaseSetupModal } from './components/SupabaseSetupModal';
 
 export default function App() {
   useState(() => {
@@ -83,7 +101,18 @@ export default function App() {
   const [sortirFilterHub, setSortirFilterHub] = useState<string>('ALL');
   const [hubPickerOpen, setHubPickerOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [supabaseModalOpen, setSupabaseModalOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('connecting');
   const [toast, setToast] = useState<string | null>(null);
+
+  // Latest state refs for async cloud sync
+  const hubsRef = useRef(hubs);
+  hubsRef.current = hubs;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const incomingItemsRef = useRef(incomingItems);
+  incomingItemsRef.current = incomingItems;
+  const realtimeUnsubRef = useRef<(() => void) | null>(null);
 
   // O(1) lookup structures for 200k+ item scalability
   const bagHubMapRef = useRef<Map<string, string>>(new Map());
@@ -116,6 +145,193 @@ export default function App() {
 
   const showToast = (msg: string) => setToast(msg);
 
+  const startRealtimeSubscription = () => {
+    if (realtimeUnsubRef.current) {
+      realtimeUnsubRef.current();
+      realtimeUnsubRef.current = null;
+    }
+
+    realtimeUnsubRef.current = subscribeNumBagRealtime({
+      onConnectionChange: (connected) => {
+        setSyncStatus((prev) => {
+          if (prev === 'schema_missing') return prev;
+          return connected ? 'realtime' : 'offline';
+        });
+      },
+      onHubEvent: (type, hubItem, oldId) => {
+        if (type === 'DELETE' && oldId) {
+          setHubs((prev) => prev.filter((h) => h.id !== oldId));
+          return;
+        }
+        if (!hubItem) return;
+        setHubs((prev) => {
+          const exists = prev.some((h) => h.id === hubItem.id);
+          if (exists) return prev.map((h) => (h.id === hubItem.id ? hubItem : h));
+          return [...prev, hubItem];
+        });
+      },
+      onOutboundEvent: (type, outItem, oldId) => {
+        if (type === 'DELETE' && oldId) {
+          setItems((prev) => {
+            if (!prev.some((i) => i.id === oldId)) return prev;
+            const next = prev.filter((i) => i.id !== oldId);
+            rebuildItemIndexes(next);
+            return next;
+          });
+          void dbDeleteItems([oldId]);
+          return;
+        }
+        if (!outItem) return;
+        setItems((prev) => {
+          const idx = prev.findIndex((i) => i.id === outItem.id);
+          if (idx >= 0) {
+            const cur = prev[idx];
+            if (
+              cur.bagNumber === outItem.bagNumber &&
+              cur.hubCode === outItem.hubCode &&
+              cur.matchStatus === outItem.matchStatus &&
+              cur.sortOrder === outItem.sortOrder &&
+              cur.batchLabel === outItem.batchLabel &&
+              cur.note === outItem.note
+            ) {
+              return prev;
+            }
+            const next = [...prev];
+            next[idx] = outItem;
+            rebuildItemIndexes(next);
+            return next;
+          }
+          bagHubMapRef.current.set(outItem.bagNumber.toUpperCase(), outItem.hubCode);
+          if (outItem.sortOrder > maxSortOrderRef.current) {
+            maxSortOrderRef.current = outItem.sortOrder;
+          }
+          return [outItem, ...prev];
+        });
+        void dbPutItems([outItem]);
+      },
+      onIncomingEvent: (type, inItem, oldId) => {
+        if (type === 'DELETE' && oldId) {
+          setIncomingItems((prev) => {
+            if (!prev.some((i) => i.id === oldId)) return prev;
+            const next = prev.filter((i) => i.id !== oldId);
+            rebuildIncomingIndexes(next);
+            return next;
+          });
+          void dbDeleteIncomingItems([oldId]);
+          return;
+        }
+        if (!inItem) return;
+        setIncomingItems((prev) => {
+          const idx = prev.findIndex((i) => i.id === inItem.id);
+          if (idx >= 0) {
+            const cur = prev[idx];
+            if (
+              cur.code === inItem.code &&
+              cur.sortOrder === inItem.sortOrder &&
+              cur.batchLabel === inItem.batchLabel &&
+              cur.note === inItem.note
+            ) {
+              return prev;
+            }
+            const next = [...prev];
+            next[idx] = inItem;
+            rebuildIncomingIndexes(next);
+            return next;
+          }
+          incomingCodeSetRef.current.add(inItem.code.toUpperCase());
+          if (inItem.sortOrder > incomingMaxOrderRef.current) {
+            incomingMaxOrderRef.current = inItem.sortOrder;
+          }
+          return [inItem, ...prev];
+        });
+        void dbPutIncomingItems([inItem]);
+      },
+    });
+  };
+
+  const connectAndSyncSupabase = async () => {
+    setSyncStatus('connecting');
+    try {
+      const remote = await fetchAllFromSupabase();
+
+      // Sync Hubs
+      if (remote.hubs.length > 0) {
+        setHubs(remote.hubs);
+      } else if (hubsRef.current.length > 0) {
+        void syncUpsertHubs(hubsRef.current);
+      }
+
+      // Sync Outbound
+      if (remote.outbound.length > 0) {
+        try {
+          localStorage.setItem('numbag_cloud_seeded_outbound', '1');
+        } catch {
+          // Ignore storage error
+        }
+        const remoteIds = new Set(remote.outbound.map((i) => i.id));
+        const localOnly = itemsRef.current.filter((i) => !remoteIds.has(i.id));
+        const merged = [...localOnly, ...remote.outbound];
+        merged.sort((a, b) => {
+          if (a.scannedAt === b.scannedAt) return b.sortOrder - a.sortOrder;
+          return a.scannedAt > b.scannedAt ? -1 : 1;
+        });
+        rebuildItemIndexes(merged);
+        setItems(merged);
+        void dbReplaceAllItems(merged);
+        if (localOnly.length > 0) void syncUpsertOutbound(localOnly);
+      } else if (itemsRef.current.length > 0) {
+        const alreadySeeded = localStorage.getItem('numbag_cloud_seeded_outbound') === '1';
+        if (!alreadySeeded) {
+          void syncUpsertOutbound(itemsRef.current);
+          try {
+            localStorage.setItem('numbag_cloud_seeded_outbound', '1');
+          } catch {
+            // Ignore storage error
+          }
+        }
+      }
+
+      // Sync Incoming
+      if (remote.incoming.length > 0) {
+        try {
+          localStorage.setItem('numbag_cloud_seeded_incoming', '1');
+        } catch {
+          // Ignore storage error
+        }
+        const remoteIds = new Set(remote.incoming.map((i) => i.id));
+        const localOnly = incomingItemsRef.current.filter((i) => !remoteIds.has(i.id));
+        const merged = [...localOnly, ...remote.incoming];
+        merged.sort((a, b) => {
+          if (a.scannedAt === b.scannedAt) return b.sortOrder - a.sortOrder;
+          return a.scannedAt > b.scannedAt ? -1 : 1;
+        });
+        rebuildIncomingIndexes(merged);
+        setIncomingItems(merged);
+        void dbReplaceAllIncomingItems(merged);
+        if (localOnly.length > 0) void syncUpsertIncoming(localOnly);
+      } else if (incomingItemsRef.current.length > 0) {
+        const alreadySeeded = localStorage.getItem('numbag_cloud_seeded_incoming') === '1';
+        if (!alreadySeeded) {
+          void syncUpsertIncoming(incomingItemsRef.current);
+          try {
+            localStorage.setItem('numbag_cloud_seeded_incoming', '1');
+          } catch {
+            // Ignore storage error
+          }
+        }
+      }
+
+      setSyncStatus('realtime');
+      startRealtimeSubscription();
+    } catch (err) {
+      if (isSchemaMissingError(err)) {
+        setSyncStatus('schema_missing');
+      } else {
+        setSyncStatus('offline');
+      }
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     void Promise.all([loadAllItemsFromDb(), loadAllIncomingItemsFromDb()]).then(
@@ -144,10 +360,15 @@ export default function App() {
           return merged;
         });
         setIsHydrating(false);
+        void connectAndSyncSupabase();
       }
     );
     return () => {
       cancelled = true;
+      if (realtimeUnsubRef.current) {
+        realtimeUnsubRef.current();
+        realtimeUnsubRef.current = null;
+      }
     };
   }, []);
 
@@ -270,6 +491,7 @@ export default function App() {
     bagHubMapRef.current.set(bagNumber.toUpperCase(), activeHubCode);
     setItems((prev) => [newItem, ...prev]);
     void dbPutItems([newItem]);
+    void syncUpsertOutbound([newItem]);
 
     if (matchRes.matchStatus === 'mismatch') {
       playDuplicateWarningTone(soundEnabled);
@@ -349,6 +571,7 @@ export default function App() {
       }
       setItems((prev) => [...toAdd.reverse(), ...prev]);
       void dbPutItems(toAdd);
+      void syncUpsertOutbound(toAdd);
       if (mismatchCount > 0) playDuplicateWarningTone(soundEnabled);
       else playScanSuccessTone(soundEnabled);
     } else {
@@ -378,7 +601,10 @@ export default function App() {
         bagHubMapRef.current.set(item.bagNumber.toUpperCase(), targetHubCode);
         return updatedItem;
       });
-      if (updatedItem) void dbPutItems([updatedItem]);
+      if (updatedItem) {
+        void dbPutItems([updatedItem]);
+        void syncUpsertOutbound([updatedItem]);
+      }
       return next;
     });
     showToast(`Dipindahkan ke Hub ${targetHubCode}.`);
@@ -412,6 +638,7 @@ export default function App() {
     bagHubMapRef.current.set(upper, data.hubCode);
     setItems((prev) => [newItem, ...prev]);
     void dbPutItems([newItem]);
+    void syncUpsertOutbound([newItem]);
     showToast(`Bagging ditambahkan ke ${data.hubCode}.`);
     return { ok: true, message: 'OK' };
   };
@@ -443,7 +670,10 @@ export default function App() {
         return updatedItem;
       });
       rebuildItemIndexes(next);
-      if (updatedItem) void dbPutItems([updatedItem]);
+      if (updatedItem) {
+        void dbPutItems([updatedItem]);
+        void syncUpsertOutbound([updatedItem]);
+      }
       return next;
     });
     showToast('Data diperbarui.');
@@ -457,6 +687,7 @@ export default function App() {
       return next;
     });
     void dbDeleteItems(ids);
+    void syncDeleteOutbound(ids);
     showToast(`${ids.length} data dihapus.`);
   };
 
@@ -472,6 +703,7 @@ export default function App() {
       bagHubMapRef.current.clear();
       maxSortOrderRef.current = 0;
       void dbClearAllItems();
+      void syncClearOutbound('ALL');
       showToast('Semua data dikosongkan.');
     } else {
       setItems((prev) => {
@@ -485,6 +717,7 @@ export default function App() {
         if (removedIds.length > 0) void dbDeleteItems(removedIds);
         return kept;
       });
+      void syncClearOutbound(hubCode);
       showToast(`Data Hub ${hubCode} dikosongkan.`);
     }
   };
@@ -523,7 +756,10 @@ export default function App() {
         }
         return item;
       });
-      if (changed.length > 0) void dbPutItems(changed);
+      if (changed.length > 0) {
+        void dbPutItems(changed);
+        void syncUpsertOutbound(changed);
+      }
       return next;
     });
   };
@@ -539,7 +775,10 @@ export default function App() {
         changed.push(updated);
         return updated;
       });
-      if (changed.length > 0) void dbPutItems(changed);
+      if (changed.length > 0) {
+        void dbPutItems(changed);
+        void syncUpsertOutbound(changed);
+      }
       return next;
     });
     showToast('Urutan disimpan.');
@@ -554,17 +793,16 @@ export default function App() {
       return { ok: false, message: `Hub ${code} sudah ada.` };
     }
     const maxOrder = hubs.length > 0 ? Math.max(...hubs.map((h) => h.sortOrder)) : 0;
-    setHubs((prev) => [
-      ...prev,
-      {
-        id: generateId('hub'),
-        code,
-        label,
-        sortOrder: maxOrder + 1,
-        pinned,
-        createdAt: new Date().toISOString(),
-      },
-    ]);
+    const newHub: HubItem = {
+      id: generateId('hub'),
+      code,
+      label,
+      sortOrder: maxOrder + 1,
+      pinned,
+      createdAt: new Date().toISOString(),
+    };
+    setHubs((prev) => [...prev, newHub]);
+    void syncUpsertHubs([newHub]);
     showToast(`Hub ${code} ditambahkan.`);
     return { ok: true, message: 'OK' };
   };
@@ -584,13 +822,14 @@ export default function App() {
     }
 
     const oldCode = existing.code;
-    setHubs((prev) =>
-      prev.map((h) =>
-        h.id === id
-          ? { ...h, code: updates.code, label: updates.label, pinned: updates.pinned }
-          : h
-      )
-    );
+    const updatedHub: HubItem = {
+      ...existing,
+      code: updates.code,
+      label: updates.label,
+      pinned: updates.pinned,
+    };
+    setHubs((prev) => prev.map((h) => (h.id === id ? updatedHub : h)));
+    void syncUpsertHubs([updatedHub]);
     if (oldCode !== updates.code) {
       setItems((prev) => {
         const changed: OutboundBagItem[] = [];
@@ -601,7 +840,10 @@ export default function App() {
           return updated;
         });
         rebuildItemIndexes(next);
-        if (changed.length > 0) void dbPutItems(changed);
+        if (changed.length > 0) {
+          void dbPutItems(changed);
+          void syncUpsertOutbound(changed);
+        }
         return next;
       });
       if (activeHubCode === oldCode) setActiveHubCode(updates.code);
@@ -627,6 +869,7 @@ export default function App() {
       return;
     }
     setHubs((prev) => prev.filter((h) => h.id !== id));
+    void syncDeleteHubs([id]);
     if (activeHubCode === target.code) {
       const nextHub = hubs.find((h) => h.id !== id);
       if (nextHub) setActiveHubCode(nextHub.code);
@@ -635,9 +878,11 @@ export default function App() {
   };
 
   const handleTogglePinHub = (id: string) => {
-    setHubs((prev) =>
-      prev.map((h) => (h.id === id ? { ...h, pinned: !h.pinned } : h))
-    );
+    const target = hubs.find((h) => h.id === id);
+    if (!target) return;
+    const updated = { ...target, pinned: !target.pinned };
+    setHubs((prev) => prev.map((h) => (h.id === id ? updated : h)));
+    void syncUpsertHubs([updated]);
   };
 
   const handleMoveHubOrder = (id: string, direction: 'up' | 'down') => {
@@ -647,15 +892,17 @@ export default function App() {
     const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
     if (swapIdx < 0 || swapIdx >= ordered.length) return;
     [ordered[idx], ordered[swapIdx]] = [ordered[swapIdx], ordered[idx]];
-    setHubs(ordered.map((h, i) => ({ ...h, sortOrder: i + 1 })));
+    const next = ordered.map((h, i) => ({ ...h, sortOrder: i + 1 }));
+    setHubs(next);
+    void syncUpsertHubs(next);
   };
 
   const handleApplyHubClickOrder = (orderedIds: string[]) => {
     const rank = new Map<string, number>();
     orderedIds.forEach((id, i) => rank.set(id, i + 1));
-    setHubs((prev) =>
-      prev.map((h) => (rank.has(h.id) ? { ...h, sortOrder: rank.get(h.id)! } : h))
-    );
+    const next = hubs.map((h) => (rank.has(h.id) ? { ...h, sortOrder: rank.get(h.id)! } : h));
+    setHubs(next);
+    void syncUpsertHubs(next);
     showToast('Urutan Hub disimpan.');
   };
 
@@ -668,13 +915,17 @@ export default function App() {
       if (mode === 'za') return b.code.localeCompare(a.code);
       return (counts.get(b.code) ?? 0) - (counts.get(a.code) ?? 0);
     });
-    setHubs(sorted.map((h, i) => ({ ...h, sortOrder: i + 1 })));
+    const next = sorted.map((h, i) => ({ ...h, sortOrder: i + 1 }));
+    setHubs(next);
+    void syncUpsertHubs(next);
     showToast('Daftar Hub diurutkan.');
   };
 
   const handleResetDefaultHubs = () => {
     if (!window.confirm('Kembalikan 53 Hub bawaan?')) return;
-    setHubs(createDefaultHubs());
+    const defaults = createDefaultHubs();
+    setHubs(defaults);
+    void syncReplaceHubs(defaults);
     showToast('53 Hub bawaan dikembalikan.');
   };
 
@@ -773,6 +1024,7 @@ export default function App() {
     incomingCodeSetRef.current.add(upper);
     setIncomingItems((prev) => [newItem, ...prev]);
     void dbPutIncomingItems([newItem]);
+    void syncUpsertIncoming([newItem]);
     playScanSuccessTone(soundEnabled);
 
     return {
@@ -828,6 +1080,7 @@ export default function App() {
       }
       setIncomingItems((prev) => [...toAdd.reverse(), ...prev]);
       void dbPutIncomingItems(toAdd);
+      void syncUpsertIncoming(toAdd);
       playScanSuccessTone(soundEnabled);
     } else {
       playDuplicateWarningTone(soundEnabled);
@@ -859,7 +1112,10 @@ export default function App() {
         return updatedItem;
       });
       rebuildIncomingIndexes(next);
-      if (updatedItem) void dbPutIncomingItems([updatedItem]);
+      if (updatedItem) {
+        void dbPutIncomingItems([updatedItem]);
+        void syncUpsertIncoming([updatedItem]);
+      }
       return next;
     });
     showToast('Data incoming diperbarui.');
@@ -873,6 +1129,7 @@ export default function App() {
       return next;
     });
     void dbDeleteIncomingItems(ids);
+    void syncDeleteIncoming(ids);
     showToast(`${ids.length} data incoming dihapus.`);
   };
 
@@ -888,6 +1145,7 @@ export default function App() {
     incomingCodeSetRef.current.clear();
     incomingMaxOrderRef.current = 0;
     void dbClearAllIncomingItems();
+    void syncClearIncoming();
     showToast('Semua data incoming dikosongkan.');
   };
 
@@ -935,6 +1193,37 @@ export default function App() {
             <span className="text-base font-extrabold tracking-tight text-slate-900">
               NumBag
             </span>
+            <button
+              type="button"
+              onClick={() => setSupabaseModalOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold border transition ${
+                syncStatus === 'realtime'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                  : syncStatus === 'schema_missing'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
+              }`}
+              title="Status koneksi Supabase Realtime"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  syncStatus === 'realtime'
+                    ? 'bg-emerald-500 animate-pulse'
+                    : syncStatus === 'schema_missing'
+                      ? 'bg-amber-500'
+                      : syncStatus === 'connecting'
+                        ? 'bg-sky-500 animate-pulse'
+                        : 'bg-slate-400'
+                }`}
+              />
+              {syncStatus === 'realtime'
+                ? 'Realtime'
+                : syncStatus === 'schema_missing'
+                  ? 'Setup DB'
+                  : syncStatus === 'connecting'
+                    ? 'Sync...'
+                    : 'Lokal'}
+            </button>
           </div>
 
           <nav className="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
@@ -1243,6 +1532,13 @@ export default function App() {
         activeHubCode={activeHubCode}
         onExportMultiHub={handleExportMultiHub}
         onExportSingleHub={handleExportSingleHub}
+      />
+
+      <SupabaseSetupModal
+        isOpen={supabaseModalOpen}
+        onClose={() => setSupabaseModalOpen(false)}
+        syncStatus={syncStatus}
+        onRetrySync={connectAndSyncSupabase}
       />
 
       {toast && (

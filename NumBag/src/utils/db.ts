@@ -138,6 +138,25 @@ export async function dbClearAllItems(): Promise<void> {
   return clearStore(STORE_OUTBOUND);
 }
 
+export async function dbReplaceAllItems(items: OutboundBagItem[]): Promise<void> {
+  try {
+    const db = await openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_OUTBOUND, 'readwrite');
+      const store = tx.objectStore(STORE_OUTBOUND);
+      store.clear();
+      for (const item of items) {
+        store.put(item);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch {
+    // Ignore transient storage replace errors
+  }
+}
+
 export async function loadAllItemsFromDb(): Promise<OutboundBagItem[]> {
   const legacyItems = readLegacyLocalStorageItems();
 
@@ -176,6 +195,25 @@ export async function dbDeleteIncomingItems(ids: string[]): Promise<void> {
 
 export async function dbClearAllIncomingItems(): Promise<void> {
   return clearStore(STORE_INCOMING);
+}
+
+export async function dbReplaceAllIncomingItems(items: IncomingItem[]): Promise<void> {
+  try {
+    const db = await openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_INCOMING, 'readwrite');
+      const store = tx.objectStore(STORE_INCOMING);
+      store.clear();
+      for (const item of items) {
+        store.put(item);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch {
+    // Ignore transient storage replace errors
+  }
 }
 
 export async function loadAllIncomingItemsFromDb(): Promise<IncomingItem[]> {
