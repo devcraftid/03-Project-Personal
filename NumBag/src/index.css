@@ -29,9 +29,3 @@
   background: #cbd5e1;
   border-radius: 9999px;
 }
-
-#qr-reader-region video {
-  border-radius: 0.75rem;
-  width: 100% !important;
-  height: auto !important;
-}
