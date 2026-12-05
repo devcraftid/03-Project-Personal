@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import {
   AlertCircle,
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Flashlight,
   Keyboard,
+  Loader2,
   Plus,
   RefreshCw,
   SlidersHorizontal,
@@ -65,6 +66,7 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
   const [showOptions, setShowOptions] = useState(false);
 
   const [isScanning, setIsScanning] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameras, setCameras] = useState<CameraDevice[]>([]);
   const [cameraIndex, setCameraIndex] = useState(0);
@@ -79,6 +81,7 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const startTokenRef = useRef(0);
   const lastScannedRef = useRef<{ code: string; time: number }>({ code: '', time: 0 });
   const manualInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -86,83 +89,143 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
   onScanSubmitRef.current = onScanSubmit;
 
   const stopCamera = async () => {
+    startTokenRef.current += 1;
     const instance = scannerRef.current;
+    scannerRef.current = null;
     if (instance) {
       try {
         if (instance.isScanning) await instance.stop();
-        await instance.clear();
+        instance.clear();
       } catch {
         // Ignore cleanup errors
       }
-      scannerRef.current = null;
     }
+    setIsStarting(false);
     setIsScanning(false);
     setTorchOn(false);
     setTorchSupported(false);
   };
 
-  const startCamera = async (preferredIndex?: number) => {
+  const syncCameraDevices = async (activeDeviceId?: string) => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = devices
+        .filter((d) => d.kind === 'videoinput' && d.deviceId)
+        .map((d, idx) => ({
+          id: d.deviceId,
+          label: d.label || `Kamera ${idx + 1}`,
+        }));
+      if (videoInputs.length === 0) return;
+      setCameras(videoInputs);
+      if (activeDeviceId) {
+        const activeIdx = videoInputs.findIndex((c) => c.id === activeDeviceId);
+        if (activeIdx >= 0) setCameraIndex(activeIdx);
+      }
+    } catch {
+      // Ignore enumerateDevices errors
+    }
+  };
+
+  const startCamera = async (preferredDeviceId?: string) => {
     unlockAudio();
     setCameraError(null);
     await stopCamera();
 
+    const token = ++startTokenRef.current;
+    setIsStarting(true);
+
+    const handleDecoded = (decodedText: string) => {
+      const clean = decodedText.trim();
+      if (!clean) return;
+      const now = Date.now();
+      if (
+        lastScannedRef.current.code === clean &&
+        now - lastScannedRef.current.time < 1300
+      ) {
+        return;
+      }
+      lastScannedRef.current = { code: clean, time: now };
+      const res = onScanSubmitRef.current(clean, 'camera');
+      setFeedback(res);
+    };
+
+    const scanConfigBase = {
+      fps: 24,
+      disableFlip: true,
+      qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+        const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+        const size = Math.max(140, Math.min(260, Math.floor(minEdge * 0.72), minEdge - 16));
+        return { width: size, height: size };
+      },
+    };
+
+    const targetConstraint: MediaTrackConstraints = preferredDeviceId
+      ? { deviceId: { exact: preferredDeviceId } }
+      : { facingMode: 'environment' };
+
+    const fastVideoConstraints: MediaTrackConstraints = {
+      ...targetConstraint,
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      frameRate: { ideal: 30, min: 15 },
+    };
+
+    const html5Qr = new Html5Qrcode('qr-reader-region', {
+      verbose: false,
+      formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+      useBarCodeDetectorIfSupported: true,
+    });
+    scannerRef.current = html5Qr;
+
     try {
-      const devices = await Html5Qrcode.getCameras();
-      if (!devices || devices.length === 0) {
-        setCameraError('Kamera tidak ditemukan. Gunakan tab Ketik Manual.');
+      try {
+        await html5Qr.start(
+          targetConstraint,
+          { ...scanConfigBase, videoConstraints: fastVideoConstraints },
+          handleDecoded,
+          () => {}
+        );
+      } catch (firstErr) {
+        const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+        if (/NotAllowedError|Permission/i.test(firstMsg)) {
+          throw firstErr;
+        }
+        // Fallback without ideal resolution/fps constraints for devices with strict drivers
+        await html5Qr.start(
+          preferredDeviceId ? { deviceId: { exact: preferredDeviceId } } : { facingMode: 'environment' },
+          scanConfigBase,
+          handleDecoded,
+          () => {}
+        );
+      }
+
+      if (token !== startTokenRef.current) {
+        try {
+          if (html5Qr.isScanning) await html5Qr.stop();
+          html5Qr.clear();
+        } catch {
+          // Ignore stale cleanup errors
+        }
         return;
       }
 
-      const mapped = devices.map((d, idx) => ({
-        id: d.id,
-        label: d.label || `Kamera ${idx + 1}`,
-      }));
-      setCameras(mapped);
-
-      let targetIdx = preferredIndex ?? cameraIndex;
-      if (preferredIndex === undefined) {
-        const backIdx = mapped.findIndex((c) =>
-          /back|rear|environment|belakang/i.test(c.label)
-        );
-        if (backIdx >= 0) {
-          targetIdx = backIdx;
-          setCameraIndex(backIdx);
-        }
-      }
-      if (targetIdx >= mapped.length) targetIdx = 0;
-
-      const html5Qr = new Html5Qrcode('qr-reader-region', { verbose: false });
-      scannerRef.current = html5Qr;
-
-      await html5Qr.start(
-        mapped[targetIdx].id,
-        {
-          fps: 12,
-          qrbox: (viewfinderWidth, viewfinderHeight) => {
-            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-            const size = Math.max(170, Math.min(260, Math.floor(minEdge * 0.72)));
-            return { width: size, height: size };
-          },
-          aspectRatio: 1.333,
-        },
-        (decodedText) => {
-          const clean = decodedText.trim();
-          if (!clean) return;
-          const now = Date.now();
-          if (
-            lastScannedRef.current.code === clean &&
-            now - lastScannedRef.current.time < 1300
-          ) {
-            return;
-          }
-          lastScannedRef.current = { code: clean, time: now };
-          const res = onScanSubmitRef.current(clean, 'camera');
-          setFeedback(res);
-        },
-        () => {}
-      );
-
+      setIsStarting(false);
       setIsScanning(true);
+
+      // Enable continuous autofocus if supported for faster, sharper QR lock
+      try {
+        const trackCaps = html5Qr.getRunningTrackCapabilities() as MediaTrackCapabilities & {
+          focusMode?: string[];
+        };
+        if (Array.isArray(trackCaps?.focusMode) && trackCaps.focusMode.includes('continuous')) {
+          await html5Qr.applyVideoConstraints({
+            advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet],
+          });
+        }
+      } catch {
+        // Ignore unsupported focusMode
+      }
 
       try {
         const caps = html5Qr.getRunningTrackCameraCapabilities();
@@ -170,7 +233,16 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
       } catch {
         setTorchSupported(false);
       }
+
+      try {
+        const settings = html5Qr.getRunningTrackSettings();
+        void syncCameraDevices(settings.deviceId);
+      } catch {
+        void syncCameraDevices();
+      }
     } catch (err) {
+      if (token !== startTokenRef.current) return;
+      scannerRef.current = null;
       const msg = err instanceof Error ? err.message : String(err);
       if (/NotAllowedError|Permission/i.test(msg)) {
         setCameraError(
@@ -179,6 +251,7 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
       } else {
         setCameraError(`Kamera gagal dibuka: ${msg}`);
       }
+      setIsStarting(false);
       setIsScanning(false);
     }
   };
@@ -197,10 +270,10 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
   }, [inputMode]);
 
   const handleSwitchCamera = () => {
-    if (cameras.length < 2) return;
+    if (cameras.length < 2 || isStarting) return;
     const nextIdx = (cameraIndex + 1) % cameras.length;
     setCameraIndex(nextIdx);
-    startCamera(nextIdx);
+    void startCamera(cameras[nextIdx].id);
   };
 
   const handleToggleTorch = async () => {
@@ -370,11 +443,21 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
                   </div>
                   <button
                     type="button"
+                    disabled={isStarting}
                     onClick={() => startCamera()}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold shadow-sm transition active:scale-[0.98]"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 disabled:cursor-wait text-white text-sm font-semibold shadow-sm transition active:scale-[0.98]"
                   >
-                    <Camera className="w-4 h-4" />
-                    Buka Kamera
+                    {isStarting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Membuka Kamera...
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-4 h-4" />
+                        Buka Kamera
+                      </>
+                    )}
                   </button>
                 </div>
               )}

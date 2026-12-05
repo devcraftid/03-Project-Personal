@@ -32,6 +32,6 @@
 
 #qr-reader-region video {
   border-radius: 0.75rem;
-  object-fit: cover !important;
   width: 100% !important;
+  height: auto !important;
 }
