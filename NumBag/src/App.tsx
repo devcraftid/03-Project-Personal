@@ -8,10 +8,11 @@ import {
   Eraser,
   FileSpreadsheet,
   MapPin,
+  PackageCheck,
   QrCode,
   Trash2,
 } from 'lucide-react';
-import { AppTab, HubItem, HubMatchStatus, OutboundBagItem } from './types';
+import { AppTab, HubItem, HubMatchStatus, IncomingItem, OutboundBagItem } from './types';
 import { createDefaultHubs } from './data/defaultHubs';
 import {
   clearLegacyV1Data,
@@ -20,28 +21,37 @@ import {
   loadAllowDuplicate,
   loadBatchLabel,
   loadHubs,
+  loadIncomingAllowDuplicate,
+  loadIncomingBatchLabel,
   loadSoundEnabled,
   loadStrictHubMatch,
   saveActiveHubCode,
   saveAllowDuplicate,
   saveBatchLabel,
   saveHubs,
+  saveIncomingAllowDuplicate,
+  saveIncomingBatchLabel,
   saveSoundEnabled,
   saveStrictHubMatch,
 } from './utils/storage';
 import {
+  dbClearAllIncomingItems,
   dbClearAllItems,
+  dbDeleteIncomingItems,
   dbDeleteItems,
+  dbPutIncomingItems,
   dbPutItems,
+  loadAllIncomingItemsFromDb,
   loadAllItemsFromDb,
 } from './utils/db';
 import { evaluateBagHubMatch } from './utils/hubMatcher';
 import { playDuplicateWarningTone, playScanSuccessTone } from './utils/sound';
-import { exportToExcel } from './utils/excelExport';
-import { shareSortirToWhatsApp } from './utils/whatsappShare';
+import { exportIncomingToExcel, exportToExcel } from './utils/excelExport';
+import { shareIncomingToWhatsApp, shareSortirToWhatsApp } from './utils/whatsappShare';
 import { HubPickerModal } from './components/HubPickerModal';
 import { OutboundHeaderBar } from './components/OutboundHeaderBar';
 import { QrScannerPanel, ScanFeedback } from './components/QrScannerPanel';
+import { IncomingTab } from './components/IncomingTab';
 import { SortirCrudTab } from './components/SortirCrudTab';
 import { HubCrudTab } from './components/HubCrudTab';
 import { ExcelExportModal } from './components/ExcelExportModal';
@@ -55,12 +65,19 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('scan');
   const [hubs, setHubs] = useState<HubItem[]>(() => loadHubs());
   const [items, setItems] = useState<OutboundBagItem[]>([]);
+  const [incomingItems, setIncomingItems] = useState<IncomingItem[]>([]);
   const [isHydrating, setIsHydrating] = useState(true);
 
   const [activeHubCode, setActiveHubCode] = useState<string>(() => loadActiveHubCode());
   const [batchLabel, setBatchLabel] = useState<string>(() => loadBatchLabel());
+  const [incomingBatchLabel, setIncomingBatchLabel] = useState<string>(() =>
+    loadIncomingBatchLabel()
+  );
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
   const [allowDuplicate, setAllowDuplicate] = useState<boolean>(() => loadAllowDuplicate());
+  const [incomingAllowDuplicate, setIncomingAllowDuplicate] = useState<boolean>(() =>
+    loadIncomingAllowDuplicate()
+  );
   const [strictHubMatch, setStrictHubMatch] = useState<boolean>(() => loadStrictHubMatch());
 
   const [sortirFilterHub, setSortirFilterHub] = useState<string>('ALL');
@@ -71,6 +88,8 @@ export default function App() {
   // O(1) lookup structures for 200k+ item scalability
   const bagHubMapRef = useRef<Map<string, string>>(new Map());
   const maxSortOrderRef = useRef<number>(0);
+  const incomingCodeSetRef = useRef<Set<string>>(new Set());
+  const incomingMaxOrderRef = useRef<number>(0);
 
   const rebuildItemIndexes = (list: OutboundBagItem[]) => {
     const map = new Map<string, string>();
@@ -84,25 +103,49 @@ export default function App() {
     maxSortOrderRef.current = maxOrder;
   };
 
+  const rebuildIncomingIndexes = (list: IncomingItem[]) => {
+    const set = new Set<string>();
+    let maxOrder = 0;
+    for (const item of list) {
+      set.add(item.code.toUpperCase());
+      if (item.sortOrder > maxOrder) maxOrder = item.sortOrder;
+    }
+    incomingCodeSetRef.current = set;
+    incomingMaxOrderRef.current = maxOrder;
+  };
+
   const showToast = (msg: string) => setToast(msg);
 
   useEffect(() => {
     let cancelled = false;
-    void loadAllItemsFromDb().then((loaded) => {
-      if (cancelled) return;
-      setItems((prev) => {
-        if (prev.length === 0) {
-          rebuildItemIndexes(loaded);
-          return loaded;
-        }
-        const loadedIds = new Set(loaded.map((i) => i.id));
-        const pending = prev.filter((i) => !loadedIds.has(i.id));
-        const merged = [...pending, ...loaded];
-        rebuildItemIndexes(merged);
-        return merged;
-      });
-      setIsHydrating(false);
-    });
+    void Promise.all([loadAllItemsFromDb(), loadAllIncomingItemsFromDb()]).then(
+      ([loadedOutbound, loadedIncoming]) => {
+        if (cancelled) return;
+        setItems((prev) => {
+          if (prev.length === 0) {
+            rebuildItemIndexes(loadedOutbound);
+            return loadedOutbound;
+          }
+          const loadedIds = new Set(loadedOutbound.map((i) => i.id));
+          const pending = prev.filter((i) => !loadedIds.has(i.id));
+          const merged = [...pending, ...loadedOutbound];
+          rebuildItemIndexes(merged);
+          return merged;
+        });
+        setIncomingItems((prev) => {
+          if (prev.length === 0) {
+            rebuildIncomingIndexes(loadedIncoming);
+            return loadedIncoming;
+          }
+          const loadedIds = new Set(loadedIncoming.map((i) => i.id));
+          const pending = prev.filter((i) => !loadedIds.has(i.id));
+          const merged = [...pending, ...loadedIncoming];
+          rebuildIncomingIndexes(merged);
+          return merged;
+        });
+        setIsHydrating(false);
+      }
+    );
     return () => {
       cancelled = true;
     };
@@ -117,8 +160,10 @@ export default function App() {
   useEffect(() => saveHubs(hubs), [hubs]);
   useEffect(() => saveActiveHubCode(activeHubCode), [activeHubCode]);
   useEffect(() => saveBatchLabel(batchLabel), [batchLabel]);
+  useEffect(() => saveIncomingBatchLabel(incomingBatchLabel), [incomingBatchLabel]);
   useEffect(() => saveSoundEnabled(soundEnabled), [soundEnabled]);
   useEffect(() => saveAllowDuplicate(allowDuplicate), [allowDuplicate]);
+  useEffect(() => saveIncomingAllowDuplicate(incomingAllowDuplicate), [incomingAllowDuplicate]);
   useEffect(() => saveStrictHubMatch(strictHubMatch), [strictHubMatch]);
 
   const activeHub = useMemo(
@@ -669,8 +714,179 @@ export default function App() {
     showToast(`Excel Hub ${hubCode} diunduh.`);
   };
 
+  // --- Incoming Handlers (Tanpa Hub) ---
+  const handleIncomingScanSubmit = (
+    rawCode: string,
+    source: 'camera' | 'manual',
+    note = ''
+  ): ScanFeedback & { ok: boolean } => {
+    const code = rawCode.trim();
+    if (!code) {
+      return { ok: false, type: 'error', text: 'Nomor barcode kosong.' };
+    }
+
+    const upper = code.toUpperCase();
+    if (!incomingAllowDuplicate && incomingCodeSetRef.current.has(upper)) {
+      playDuplicateWarningTone(soundEnabled);
+      return {
+        ok: false,
+        type: 'warning',
+        text: `Duplikat: ${code} sudah discan di Incoming.`,
+      };
+    }
+
+    const nextOrder = incomingMaxOrderRef.current + 1;
+    incomingMaxOrderRef.current = nextOrder;
+
+    const newItem: IncomingItem = {
+      id: generateId('in'),
+      code,
+      batchLabel: incomingBatchLabel.trim(),
+      sortOrder: nextOrder,
+      note,
+      scannedAt: new Date().toISOString(),
+      source,
+    };
+
+    incomingCodeSetRef.current.add(upper);
+    setIncomingItems((prev) => [newItem, ...prev]);
+    void dbPutIncomingItems([newItem]);
+    playScanSuccessTone(soundEnabled);
+
+    return {
+      ok: true,
+      type: 'success',
+      text: `Masuk Incoming: ${code}`,
+    };
+  };
+
+  const handleIncomingBatchSubmit = (
+    codes: string[],
+    note = ''
+  ): {
+    added: number;
+    mismatchCount: number;
+    skippedDuplicates: number;
+    rejectedMismatch: number;
+  } => {
+    const pendingSet = new Set<string>();
+    let maxOrder = incomingMaxOrderRef.current;
+    const toAdd: IncomingItem[] = [];
+    let skippedDuplicates = 0;
+
+    for (const raw of codes) {
+      const code = raw.trim();
+      if (!code) continue;
+      const upper = code.toUpperCase();
+      if (
+        !incomingAllowDuplicate &&
+        (incomingCodeSetRef.current.has(upper) || pendingSet.has(upper))
+      ) {
+        skippedDuplicates += 1;
+        continue;
+      }
+
+      maxOrder += 1;
+      pendingSet.add(upper);
+      toAdd.push({
+        id: generateId('in'),
+        code,
+        batchLabel: incomingBatchLabel.trim(),
+        sortOrder: maxOrder,
+        note,
+        scannedAt: new Date().toISOString(),
+        source: 'manual',
+      });
+    }
+
+    if (toAdd.length > 0) {
+      incomingMaxOrderRef.current = maxOrder;
+      for (const added of toAdd) {
+        incomingCodeSetRef.current.add(added.code.toUpperCase());
+      }
+      setIncomingItems((prev) => [...toAdd.reverse(), ...prev]);
+      void dbPutIncomingItems(toAdd);
+      playScanSuccessTone(soundEnabled);
+    } else {
+      playDuplicateWarningTone(soundEnabled);
+    }
+
+    return {
+      added: toAdd.length,
+      mismatchCount: 0,
+      skippedDuplicates,
+      rejectedMismatch: 0,
+    };
+  };
+
+  const handleUpdateIncomingItem = (
+    id: string,
+    updates: { code: string; batchLabel: string; note: string; sortOrder: number }
+  ) => {
+    setIncomingItems((prev) => {
+      let updatedItem: IncomingItem | null = null;
+      const next = prev.map((item) => {
+        if (item.id !== id) return item;
+        updatedItem = {
+          ...item,
+          code: updates.code,
+          batchLabel: updates.batchLabel,
+          note: updates.note,
+          sortOrder: updates.sortOrder,
+        };
+        return updatedItem;
+      });
+      rebuildIncomingIndexes(next);
+      if (updatedItem) void dbPutIncomingItems([updatedItem]);
+      return next;
+    });
+    showToast('Data incoming diperbarui.');
+  };
+
+  const handleDeleteIncomingItems = (ids: string[]) => {
+    const idSet = new Set(ids);
+    setIncomingItems((prev) => {
+      const next = prev.filter((item) => !idSet.has(item.id));
+      rebuildIncomingIndexes(next);
+      return next;
+    });
+    void dbDeleteIncomingItems(ids);
+    showToast(`${ids.length} data incoming dihapus.`);
+  };
+
+  const handleClearIncoming = () => {
+    if (
+      !window.confirm(
+        `Kosongkan semua ${incomingItems.length.toLocaleString('id-ID')} data incoming?`
+      )
+    ) {
+      return;
+    }
+    setIncomingItems([]);
+    incomingCodeSetRef.current.clear();
+    incomingMaxOrderRef.current = 0;
+    void dbClearAllIncomingItems();
+    showToast('Semua data incoming dikosongkan.');
+  };
+
+  const handleExportIncomingExcel = (targetItems: IncomingItem[]) => {
+    const res = exportIncomingToExcel(targetItems);
+    showToast(`Excel Incoming diunduh (${res.rowCount.toLocaleString('id-ID')} item).`);
+  };
+
+  const handleSendIncomingWhatsApp = (targetItems: IncomingItem[]) => {
+    const res = shareIncomingToWhatsApp(targetItems);
+    showToast(res.message);
+  };
+
   const navItems: { id: AppTab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'scan', label: 'Scan', icon: <QrCode className="w-4 h-4" /> },
+    {
+      id: 'incoming',
+      label: 'Incoming',
+      icon: <PackageCheck className="w-4 h-4" />,
+      badge: incomingItems.length,
+    },
     {
       id: 'sortir',
       label: 'Sortir Hub',
@@ -724,7 +940,13 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setExportModalOpen(true)}
+            onClick={() => {
+              if (activeTab === 'incoming') {
+                handleExportIncomingExcel(incomingItems);
+              } else {
+                setExportModalOpen(true);
+              }
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition active:scale-[0.98]"
           >
             <FileSpreadsheet className="w-4 h-4" />
@@ -735,7 +957,7 @@ export default function App() {
 
       <main
         className={`mx-auto px-4 pt-4 space-y-4 ${
-          activeTab === 'scan' ? 'max-w-2xl' : 'max-w-5xl'
+          activeTab === 'scan' || activeTab === 'incoming' ? 'max-w-2xl' : 'max-w-5xl'
         }`}
       >
         {activeTab === 'scan' && (
@@ -884,6 +1106,26 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'incoming' && (
+          <IncomingTab
+            items={incomingItems}
+            isHydrating={isHydrating}
+            batchLabel={incomingBatchLabel}
+            onChangeBatchLabel={setIncomingBatchLabel}
+            soundEnabled={soundEnabled}
+            onToggleSound={() => setSoundEnabled((v) => !v)}
+            allowDuplicate={incomingAllowDuplicate}
+            onToggleAllowDuplicate={() => setIncomingAllowDuplicate((v) => !v)}
+            onScanSubmit={handleIncomingScanSubmit}
+            onBatchSubmit={handleIncomingBatchSubmit}
+            onUpdateItem={handleUpdateIncomingItem}
+            onDeleteItems={handleDeleteIncomingItems}
+            onClearAll={handleClearIncoming}
+            onExportExcel={handleExportIncomingExcel}
+            onSendWhatsApp={handleSendIncomingWhatsApp}
+          />
+        )}
+
         {activeTab === 'sortir' && (
           <SortirCrudTab
             hubs={hubs}
@@ -923,7 +1165,7 @@ export default function App() {
       </main>
 
       {/* Clean Mobile Bottom Bar */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-3 py-1.5 flex items-center justify-around">
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 py-1.5 flex items-center justify-around">
         {navItems.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -931,15 +1173,15 @@ export default function App() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 px-5 py-1.5 rounded-xl transition ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl transition ${
                 isActive ? 'text-sky-600' : 'text-slate-400'
               }`}
             >
               {tab.icon}
               <span className="text-[11px] font-semibold">{tab.label}</span>
               {tab.badge !== undefined && tab.badge > 0 && (
-                <span className="absolute top-1 right-2.5 px-1.5 rounded-full bg-sky-600 text-white text-[9px] font-bold leading-tight">
-                  {tab.badge}
+                <span className="absolute top-1 right-1 px-1.5 rounded-full bg-sky-600 text-white text-[9px] font-bold leading-tight">
+                  {tab.badge > 999 ? `${Math.floor(tab.badge / 1000)}rb+` : tab.badge}
                 </span>
               )}
             </button>

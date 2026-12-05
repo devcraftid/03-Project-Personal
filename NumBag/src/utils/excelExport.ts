@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { HubItem, OutboundBagItem } from '../types';
+import { HubItem, IncomingItem, OutboundBagItem } from '../types';
 
 function formatDateTimeId(iso: string | null): string {
   if (!iso) return '-';
@@ -162,4 +162,32 @@ export function exportToExcel(options: ExportOptions): { filename: string; rowCo
   const filename = `Outbound-Bagging-${suffix}-${stamp}.xlsx`;
   XLSX.writeFile(wb, filename);
   return { filename, rowCount: options.items.length };
+}
+
+export function exportIncomingToExcel(items: IncomingItem[]): {
+  filename: string;
+  rowCount: number;
+} {
+  const wb = XLSX.utils.book_new();
+  const stamp = fileTimestamp();
+
+  const rows = items.map((item, idx) => ({
+    No: idx + 1,
+    'No Urut': item.sortOrder,
+    'Nomor Barcode / QR': item.code,
+    'Kloter / Referensi': item.batchLabel || '-',
+    Metode: item.source === 'camera' ? 'Scan Kamera' : 'Input Manual',
+    'Waktu Scan': formatDateTimeId(item.scannedAt),
+    Catatan: item.note || '-',
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(
+    rows.length > 0 ? rows : [{ Info: 'Belum ada data incoming.' }]
+  );
+  ws['!cols'] = autoFitColumns(rows);
+  XLSX.utils.book_append_sheet(wb, ws, 'Incoming Scan');
+
+  const filename = `Incoming-Scan-${stamp}.xlsx`;
+  XLSX.writeFile(wb, filename);
+  return { filename, rowCount: items.length };
 }

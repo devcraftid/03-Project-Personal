@@ -19,6 +19,8 @@ const KEYS = {
   soundEnabled: 'numbag_outbound_sound_v2',
   allowDuplicate: 'numbag_outbound_allow_dup_v2',
   strictHubMatch: 'numbag_outbound_strict_hub_v2',
+  incomingBatchLabel: 'numbag_incoming_batch_v1',
+  incomingAllowDuplicate: 'numbag_incoming_allow_dup_v1',
 };
 
 export function clearLegacyV1Data(): void {
@@ -117,4 +119,21 @@ export function loadStrictHubMatch(): boolean {
 
 export function saveStrictHubMatch(strict: boolean): void {
   safeSetItem(KEYS.strictHubMatch, String(strict));
+}
+
+export function loadIncomingBatchLabel(): string {
+  return localStorage.getItem(KEYS.incomingBatchLabel) || '';
+}
+
+export function saveIncomingBatchLabel(label: string): void {
+  safeSetItem(KEYS.incomingBatchLabel, label);
+}
+
+export function loadIncomingAllowDuplicate(): boolean {
+  const raw = localStorage.getItem(KEYS.incomingAllowDuplicate);
+  return raw === null ? false : raw === 'true';
+}
+
+export function saveIncomingAllowDuplicate(allow: boolean): void {
+  safeSetItem(KEYS.incomingAllowDuplicate, String(allow));
 }

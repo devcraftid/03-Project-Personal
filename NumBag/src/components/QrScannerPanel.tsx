@@ -25,13 +25,14 @@ export interface ScanFeedback {
 }
 
 interface QrScannerPanelProps {
-  activeHubCode: string;
+  mode?: 'outbound' | 'incoming';
+  activeHubCode?: string;
   soundEnabled: boolean;
   onToggleSound: () => void;
   allowDuplicate: boolean;
   onToggleAllowDuplicate: () => void;
-  strictHubMatch: boolean;
-  onToggleStrictHubMatch: () => void;
+  strictHubMatch?: boolean;
+  onToggleStrictHubMatch?: () => void;
   onScanSubmit: (
     bagNumber: string,
     source: 'camera' | 'manual',
@@ -41,7 +42,7 @@ interface QrScannerPanelProps {
     bagNumbers: string[],
     note?: string
   ) => { added: number; mismatchCount: number; skippedDuplicates: number; rejectedMismatch: number };
-  onMoveItemToHub: (itemId: string, targetHubCode: string) => void;
+  onMoveItemToHub?: (itemId: string, targetHubCode: string) => void;
 }
 
 interface CameraDevice {
@@ -111,17 +112,19 @@ async function createNativeDetector(): Promise<NativeBarcodeDetector | null> {
 }
 
 export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
-  activeHubCode,
+  mode = 'outbound',
+  activeHubCode = '',
   soundEnabled,
   onToggleSound,
   allowDuplicate,
   onToggleAllowDuplicate,
-  strictHubMatch,
+  strictHubMatch = false,
   onToggleStrictHubMatch,
   onScanSubmit,
   onBatchSubmit,
   onMoveItemToHub,
 }) => {
+  const isIncoming = mode === 'incoming';
   const [inputMode, setInputMode] = useState<'camera' | 'manual'>('camera');
   const [showOptions, setShowOptions] = useState(false);
 
@@ -515,7 +518,11 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
         manualNote.trim()
       );
       setBatchText('');
-      const parts: string[] = [`${added} bagging masuk ke ${activeHubCode}`];
+      const parts: string[] = [
+        isIncoming
+          ? `${added} item masuk ke Incoming`
+          : `${added} bagging masuk ke ${activeHubCode}`,
+      ];
       if (mismatchCount > 0) parts.push(`${mismatchCount} salah hub`);
       if (rejectedMismatch > 0) parts.push(`${rejectedMismatch} ditolak`);
       if (skippedDuplicates > 0) parts.push(`${skippedDuplicates} duplikat`);
@@ -528,7 +535,10 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
 
     const code = manualBag.trim();
     if (!code) {
-      setFeedback({ type: 'error', text: 'Isi nomor bagging terlebih dahulu.' });
+      setFeedback({
+        type: 'error',
+        text: isIncoming ? 'Isi nomor barcode terlebih dahulu.' : 'Isi nomor bagging terlebih dahulu.',
+      });
       return;
     }
     const res = onScanSubmit(code, 'manual', manualNote.trim());
@@ -604,17 +614,19 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
       {/* Collapsible Clean Options Drawer */}
       {showOptions && (
         <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-100 flex flex-wrap gap-2 text-xs">
-          <button
-            type="button"
-            onClick={onToggleStrictHubMatch}
-            className={`px-3 py-1.5 rounded-lg border font-medium transition ${
-              strictHubMatch
-                ? 'bg-white border-sky-300 text-sky-700'
-                : 'bg-white border-slate-200 text-slate-600'
-            }`}
-          >
-            {strictHubMatch ? 'Salah Hub: Tolak Otomatis' : 'Salah Hub: Tetap Catat & Tandai'}
-          </button>
+          {!isIncoming && onToggleStrictHubMatch && (
+            <button
+              type="button"
+              onClick={onToggleStrictHubMatch}
+              className={`px-3 py-1.5 rounded-lg border font-medium transition ${
+                strictHubMatch
+                  ? 'bg-white border-sky-300 text-sky-700'
+                  : 'bg-white border-slate-200 text-slate-600'
+              }`}
+            >
+              {strictHubMatch ? 'Salah Hub: Tolak Otomatis' : 'Salah Hub: Tetap Catat & Tandai'}
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleAllowDuplicate}
@@ -670,7 +682,9 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
                   </div>
                   <div className="space-y-0.5">
                     <p className="text-sm font-semibold text-slate-800">
-                      Scan QR / Barcode untuk Hub {activeHubCode}
+                      {isIncoming
+                        ? 'Scan Barcode / QR Incoming'
+                        : `Scan QR / Barcode untuk Hub ${activeHubCode}`}
                     </p>
                     <p className="text-xs text-slate-400">
                       Mendukung QR Code, Code 128, Data Matrix, EAN, PDF417 &amp; lainnya
@@ -757,7 +771,11 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
                 rows={4}
                 value={batchText}
                 onChange={(e) => setBatchText(e.target.value)}
-                placeholder={`Tempel banyak nomor bagging (pisahkan baris baru atau koma)...\nContoh: BAG-${activeHubCode}-001`}
+                placeholder={
+                  isIncoming
+                    ? 'Tempel banyak nomor barcode / QR (pisahkan baris baru atau koma)...\nContoh: IN-2026-001'
+                    : `Tempel banyak nomor bagging (pisahkan baris baru atau koma)...\nContoh: BAG-${activeHubCode}-001`
+                }
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-400 focus:bg-white"
               />
             ) : (
@@ -767,7 +785,11 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
                   type="text"
                   value={manualBag}
                   onChange={(e) => setManualBag(e.target.value)}
-                  placeholder={`Ketik / scan nomor bagging (${activeHubCode})...`}
+                  placeholder={
+                    isIncoming
+                      ? 'Ketik / scan nomor barcode incoming...'
+                      : `Ketik / scan nomor bagging (${activeHubCode})...`
+                  }
                   className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-400 focus:bg-white"
                 />
                 <button
@@ -842,7 +864,7 @@ export const QrScannerPanel: React.FC<QrScannerPanelProps> = ({
               <span className="break-all">{feedback.text}</span>
             </div>
 
-            {feedback.mismatchItemId && feedback.detectedHubCode && (
+            {feedback.mismatchItemId && feedback.detectedHubCode && onMoveItemToHub && (
               <button
                 type="button"
                 onClick={() => {

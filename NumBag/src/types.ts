@@ -22,6 +22,16 @@ export interface OutboundBagItem {
   source: 'camera' | 'manual';
 }
 
+export interface IncomingItem {
+  id: string;
+  code: string;
+  batchLabel: string;
+  sortOrder: number;
+  note: string;
+  scannedAt: string;
+  source: 'camera' | 'manual';
+}
+
 export type SortField =
   | 'sortOrder'
   | 'bagNumber'
@@ -30,4 +40,4 @@ export type SortField =
   | 'scannedAt';
 export type SortDirection = 'asc' | 'desc';
 
-export type AppTab = 'scan' | 'sortir' | 'hubs';
+export type AppTab = 'scan' | 'incoming' | 'sortir' | 'hubs';

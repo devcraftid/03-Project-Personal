@@ -1,8 +1,9 @@
-import { OutboundBagItem } from '../types';
+import { IncomingItem, OutboundBagItem } from '../types';
 
 const DB_NAME = 'numbag_outbound_db';
-const DB_VERSION = 1;
-const STORE_ITEMS = 'outbound_items';
+const DB_VERSION = 2;
+const STORE_OUTBOUND = 'outbound_items';
+const STORE_INCOMING = 'incoming_items';
 const LEGACY_LOCALSTORAGE_ITEMS_KEY = 'numbag_outbound_items_v2';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -20,8 +21,11 @@ function openDatabase(): Promise<IDBDatabase> {
 
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(STORE_ITEMS)) {
-        db.createObjectStore(STORE_ITEMS, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(STORE_OUTBOUND)) {
+        db.createObjectStore(STORE_OUTBOUND, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_INCOMING)) {
+        db.createObjectStore(STORE_INCOMING, { keyPath: 'id' });
       }
     };
 
@@ -49,13 +53,13 @@ function readLegacyLocalStorageItems(): OutboundBagItem[] {
   }
 }
 
-export async function dbPutItems(items: OutboundBagItem[]): Promise<void> {
+async function putInStore<T>(storeName: string, items: T[]): Promise<void> {
   if (items.length === 0) return;
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_ITEMS, 'readwrite');
-      const store = tx.objectStore(STORE_ITEMS);
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
       for (const item of items) {
         store.put(item);
       }
@@ -68,13 +72,13 @@ export async function dbPutItems(items: OutboundBagItem[]): Promise<void> {
   }
 }
 
-export async function dbDeleteItems(ids: string[]): Promise<void> {
+async function deleteInStore(storeName: string, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_ITEMS, 'readwrite');
-      const store = tx.objectStore(STORE_ITEMS);
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
       for (const id of ids) {
         store.delete(id);
       }
@@ -87,12 +91,12 @@ export async function dbDeleteItems(ids: string[]): Promise<void> {
   }
 }
 
-export async function dbClearAllItems(): Promise<void> {
+async function clearStore(storeName: string): Promise<void> {
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_ITEMS, 'readwrite');
-      const store = tx.objectStore(STORE_ITEMS);
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
       store.clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
@@ -103,19 +107,42 @@ export async function dbClearAllItems(): Promise<void> {
   }
 }
 
+async function getAllFromStore<T>(storeName: string): Promise<T[]> {
+  const db = await openDatabase();
+  return new Promise<T[]>((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function sortNewestFirst<T extends { scannedAt: string; sortOrder: number }>(list: T[]): T[] {
+  list.sort((a, b) => {
+    if (a.scannedAt === b.scannedAt) return b.sortOrder - a.sortOrder;
+    return a.scannedAt > b.scannedAt ? -1 : 1;
+  });
+  return list;
+}
+
+export async function dbPutItems(items: OutboundBagItem[]): Promise<void> {
+  return putInStore(STORE_OUTBOUND, items);
+}
+
+export async function dbDeleteItems(ids: string[]): Promise<void> {
+  return deleteInStore(STORE_OUTBOUND, ids);
+}
+
+export async function dbClearAllItems(): Promise<void> {
+  return clearStore(STORE_OUTBOUND);
+}
+
 export async function loadAllItemsFromDb(): Promise<OutboundBagItem[]> {
   const legacyItems = readLegacyLocalStorageItems();
 
   try {
-    const db = await openDatabase();
-    const existing = await new Promise<OutboundBagItem[]>((resolve, reject) => {
-      const tx = db.transaction(STORE_ITEMS, 'readonly');
-      const store = tx.objectStore(STORE_ITEMS);
-      const req = store.getAll();
-      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
-      req.onerror = () => reject(req.error);
-    });
-
+    const existing = await getAllFromStore<OutboundBagItem>(STORE_OUTBOUND);
     let combined = existing;
 
     // One-time migration from legacy localStorage key into IndexedDB
@@ -133,14 +160,29 @@ export async function loadAllItemsFromDb(): Promise<OutboundBagItem[]> {
       }
     }
 
-    // Keep newest scans first so recent-list slicing stays O(1)
-    combined.sort((a, b) => {
-      if (a.scannedAt === b.scannedAt) return b.sortOrder - a.sortOrder;
-      return a.scannedAt > b.scannedAt ? -1 : 1;
-    });
-
-    return combined;
+    return sortNewestFirst(combined);
   } catch {
-    return legacyItems;
+    return sortNewestFirst(legacyItems);
+  }
+}
+
+export async function dbPutIncomingItems(items: IncomingItem[]): Promise<void> {
+  return putInStore(STORE_INCOMING, items);
+}
+
+export async function dbDeleteIncomingItems(ids: string[]): Promise<void> {
+  return deleteInStore(STORE_INCOMING, ids);
+}
+
+export async function dbClearAllIncomingItems(): Promise<void> {
+  return clearStore(STORE_INCOMING);
+}
+
+export async function loadAllIncomingItemsFromDb(): Promise<IncomingItem[]> {
+  try {
+    const existing = await getAllFromStore<IncomingItem>(STORE_INCOMING);
+    return sortNewestFirst(existing);
+  } catch {
+    return [];
   }
 }
