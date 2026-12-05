@@ -28,10 +28,11 @@ function fileTimestamp(): string {
 function autoFitColumns(rows: Record<string, unknown>[]): XLSX.ColInfo[] {
   if (rows.length === 0) return [];
   const keys = Object.keys(rows[0]);
+  const step = rows.length > 2000 ? Math.ceil(rows.length / 1500) : 1;
   return keys.map((key) => {
     let maxLen = key.length;
-    for (const row of rows) {
-      const val = row[key];
+    for (let i = 0; i < rows.length; i += step) {
+      const val = rows[i][key];
       const len = val === null || val === undefined ? 0 : String(val).length;
       if (len > maxLen) maxLen = len;
     }
@@ -78,21 +79,42 @@ export function exportToExcel(options: ExportOptions): { filename: string; rowCo
 
   if (options.mode === 'multi-hub') {
     const allRows = buildOutboundRows(options.allItems, options.hubs);
+
+    // Single pass grouping for both summary and per-hub sheets (O(n) even for 200k rows)
+    const groupedByHub = new Map<string, OutboundBagItem[]>();
+    const statsByHub = new Map<string, { total: number; match: number; mismatch: number }>();
+    for (const item of options.allItems) {
+      let arr = groupedByHub.get(item.hubCode);
+      if (!arr) {
+        arr = [];
+        groupedByHub.set(item.hubCode, arr);
+      }
+      arr.push(item);
+
+      let st = statsByHub.get(item.hubCode);
+      if (!st) {
+        st = { total: 0, match: 0, mismatch: 0 };
+        statsByHub.set(item.hubCode, st);
+      }
+      st.total += 1;
+      if (item.matchStatus === 'match') st.match += 1;
+      else st.mismatch += 1;
+    }
+
     const summaryRows = options.hubs
       .map((hub) => {
-        const hubItems = options.allItems.filter((s) => s.hubCode === hub.code);
-        const matchCount = hubItems.filter((s) => s.matchStatus === 'match').length;
-        const mismatchCount = hubItems.filter((s) => s.matchStatus === 'mismatch').length;
+        const st = statsByHub.get(hub.code);
+        if (!st || st.total === 0) return null;
         return {
           'Urutan Hub': hub.sortOrder,
           'Kode Hub': hub.code,
           'Nama / Wilayah': hub.label,
-          'Total Bagging': hubItems.length,
-          'Sesuai Hub': matchCount,
-          'Salah Hub': mismatchCount,
+          'Total Bagging': st.total,
+          'Sesuai Hub': st.match,
+          'Salah Hub': st.mismatch,
         };
       })
-      .filter((r) => r['Total Bagging'] > 0);
+      .filter((r): r is NonNullable<typeof r> => r !== null);
 
     const summarySheet = XLSX.utils.json_to_sheet(
       summaryRows.length > 0
@@ -108,15 +130,12 @@ export function exportToExcel(options: ExportOptions): { filename: string; rowCo
     mainSheet['!cols'] = autoFitColumns(allRows);
     XLSX.utils.book_append_sheet(wb, mainSheet, 'Semua Bagging Outbound');
 
-    // Individual sheet per Hub that has data
-    const hubCodesWithData = Array.from(new Set(options.allItems.map((s) => s.hubCode)));
-    for (const code of hubCodesWithData) {
-      const hubItems = options.allItems.filter((s) => s.hubCode === code);
+    groupedByHub.forEach((hubItems, code) => {
       const rows = buildOutboundRows(hubItems, options.hubs);
       const ws = XLSX.utils.json_to_sheet(rows);
       ws['!cols'] = autoFitColumns(rows);
       XLSX.utils.book_append_sheet(wb, ws, sanitizeSheetName(`HUB_${code}`));
-    }
+    });
 
     const filename = `Outbound-Bagging-PerHub-${stamp}.xlsx`;
     XLSX.writeFile(wb, filename);

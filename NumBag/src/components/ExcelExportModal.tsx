@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Download, FileSpreadsheet, Layers, MapPin, X } from 'lucide-react';
 import { HubItem, OutboundBagItem } from '../types';
 
@@ -23,9 +23,17 @@ export const ExcelExportModal: React.FC<ExcelExportModalProps> = ({
 }) => {
   const [selectedHub, setSelectedHub] = useState(activeHubCode);
 
+  const countByHub = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of items) {
+      map.set(s.hubCode, (map.get(s.hubCode) ?? 0) + 1);
+    }
+    return map;
+  }, [items]);
+
   if (!isOpen) return null;
 
-  const hubCount = items.filter((s) => s.hubCode === selectedHub).length;
+  const hubCount = countByHub.get(selectedHub) ?? 0;
 
   return (
     <div
@@ -98,7 +106,7 @@ export const ExcelExportModal: React.FC<ExcelExportModalProps> = ({
                 className="flex-1 px-3 py-2.5 rounded-xl bg-white border border-sky-200 text-xs sm:text-sm font-bold text-slate-800"
               >
                 {hubs.map((h) => {
-                  const cnt = items.filter((s) => s.hubCode === h.code).length;
+                  const cnt = countByHub.get(h.code) ?? 0;
                   return (
                     <option key={h.id} value={h.code}>
                       {h.code} — {h.label} ({cnt} bag)

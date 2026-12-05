@@ -7,6 +7,10 @@ import {
   ArrowUpDown,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Edit2,
   Eraser,
   FileSpreadsheet,
@@ -74,8 +78,16 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
 }) => {
   const [filterMatch, setFilterMatch] = useState<'ALL' | HubMatchStatus>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortField, setSortField] = useState<SortField>('sortOrder');
   const [sortDir, setSortDir] = useState<SortDirection>('asc');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(100);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(searchQuery), 140);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
 
   const [clickOrderMode, setClickOrderMode] = useState(false);
   const [clickedSequence, setClickedSequence] = useState<string[]>([]);
@@ -114,8 +126,24 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
   const [formOrder, setFormOrder] = useState(1);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const hubCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of items) {
+      map.set(s.hubCode, (map.get(s.hubCode) ?? 0) + 1);
+    }
+    return map;
+  }, [items]);
+
+  const maxSortOrder = useMemo(() => {
+    let max = 0;
+    for (const s of items) {
+      if (s.sortOrder > max) max = s.sortOrder;
+    }
+    return max;
+  }, [items]);
+
   const filteredAndSorted = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     const list = items.filter((item) => {
       if (filterHub !== 'ALL' && item.hubCode !== filterHub) return false;
       if (filterMatch !== 'ALL' && item.matchStatus !== filterMatch) return false;
@@ -146,12 +174,24 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
           cmp = a.matchStatus.localeCompare(b.matchStatus);
           break;
         case 'scannedAt':
-          cmp = new Date(a.scannedAt).getTime() - new Date(b.scannedAt).getTime();
+          cmp = a.scannedAt < b.scannedAt ? -1 : a.scannedAt > b.scannedAt ? 1 : 0;
           break;
       }
       return sortDir === 'asc' ? cmp : -cmp;
     });
-  }, [items, filterHub, filterMatch, searchQuery, sortField, sortDir]);
+  }, [items, filterHub, filterMatch, debouncedQuery, sortField, sortDir]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterHub, filterMatch, debouncedQuery, sortField, sortDir, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * pageSize;
+  const pageItems = useMemo(
+    () => filteredAndSorted.slice(pageStart, pageStart + pageSize),
+    [filteredAndSorted, pageStart, pageSize]
+  );
 
   const handleSortClick = (field: SortField) => {
     if (sortField === field) {
@@ -170,7 +210,7 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
     setFormStatus('match');
     setFormBatch('');
     setFormNote('');
-    setFormOrder(items.length + 1);
+    setFormOrder(maxSortOrder + 1);
     setFormError(null);
     setModalOpen(true);
   };
@@ -230,10 +270,18 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
   };
 
   const toggleSelectAllVisible = () => {
-    const visibleIds = filteredAndSorted.map((i) => i.id);
+    const visibleIds = pageItems.map((i) => i.id);
     const allSelected =
       visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
-    setSelectedIds(allSelected ? new Set() : new Set(visibleIds));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        for (const id of visibleIds) next.delete(id);
+      } else {
+        for (const id of visibleIds) next.add(id);
+      }
+      return next;
+    });
   };
 
   const handleBulkDelete = () => {
@@ -261,12 +309,15 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
     setClickOrderMode(false);
   };
 
-  const scopedIds = filteredAndSorted.map((i) => i.id);
+  const scopedIds = useMemo(() => filteredAndSorted.map((i) => i.id), [filteredAndSorted]);
 
-  const matchTotal = useMemo(
-    () => filteredAndSorted.filter((i) => i.matchStatus === 'match').length,
-    [filteredAndSorted]
-  );
+  const matchTotal = useMemo(() => {
+    let count = 0;
+    for (const item of filteredAndSorted) {
+      if (item.matchStatus === 'match') count += 1;
+    }
+    return count;
+  }, [filteredAndSorted]);
   const mismatchTotal = filteredAndSorted.length - matchTotal;
 
   const renderSortIndicator = (field: SortField) => {
@@ -294,7 +345,7 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
           <div>
             <h2 className="text-base font-bold text-slate-900">Sortir Bagging Per Hub</h2>
             <p className="text-xs text-slate-400">
-              {filteredAndSorted.length} data ditampilkan
+              {filteredAndSorted.length.toLocaleString('id-ID')} data ditampilkan
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -371,12 +422,12 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
             onChange={(e) => onChangeFilterHub(e.target.value)}
             className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:bg-white"
           >
-            <option value="ALL">Semua Hub ({items.length})</option>
+            <option value="ALL">Semua Hub ({items.length.toLocaleString('id-ID')})</option>
             {hubs.map((h) => {
-              const cnt = items.filter((s) => s.hubCode === h.code).length;
+              const cnt = hubCounts.get(h.code) ?? 0;
               return (
                 <option key={h.id} value={h.code}>
-                  {h.code} — {h.label} ({cnt})
+                  {h.code} — {h.label} ({cnt.toLocaleString('id-ID')})
                 </option>
               );
             })}
@@ -546,8 +597,9 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
         </div>
       ) : viewMode === 'list' ? (
         /* Compact List View */
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] divide-y divide-slate-100 overflow-hidden">
-            {filteredAndSorted.map((item) => {
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+          <div className="divide-y divide-slate-100">
+            {pageItems.map((item) => {
               const seqIdx = clickedSequence.indexOf(item.id);
               const isPicked = seqIdx >= 0;
               const isMismatch = item.matchStatus === 'mismatch';
@@ -663,6 +715,57 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
               );
             })}
           </div>
+          {totalPages > 1 && (
+            <div className="px-4 py-2.5 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span>
+                {(pageStart + 1).toLocaleString('id-ID')}–
+                {Math.min(pageStart + pageSize, filteredAndSorted.length).toLocaleString('id-ID')} dari{' '}
+                <strong className="text-slate-800">{filteredAndSorted.length.toLocaleString('id-ID')}</strong>
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage(1)}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                  title="Halaman pertama"
+                >
+                  <ChevronsLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                  title="Sebelumnya"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-2 font-semibold tabular-nums">
+                  {safePage} / {totalPages.toLocaleString('id-ID')}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                  title="Berikutnya"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage(totalPages)}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                  title="Halaman terakhir"
+                >
+                  <ChevronsRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       ) : (
         /* Designed Responsive Table (Mobile & Desktop) */
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_2px_8px_rgba(15,23,42,0.04)] overflow-hidden">
@@ -680,11 +783,12 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
                     <input
                       type="checkbox"
                       checked={
-                        filteredAndSorted.length > 0 &&
-                        filteredAndSorted.every((i) => selectedIds.has(i.id))
+                        pageItems.length > 0 &&
+                        pageItems.every((i) => selectedIds.has(i.id))
                       }
                       onChange={toggleSelectAllVisible}
                       className="w-4 h-4 rounded border-slate-300 text-sky-600"
+                      title="Pilih semua baris di halaman ini"
                     />
                   </th>
                   <th
@@ -739,7 +843,7 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
                   tableStyle === 'grid' ? 'divide-slate-200/80' : 'divide-slate-100'
                 } text-sm`}
               >
-                {filteredAndSorted.map((item, rowIdx) => {
+                {pageItems.map((item, rowIdx) => {
                   const seqIdx = clickedSequence.indexOf(item.id);
                   const isPicked = seqIdx >= 0;
                   const isMismatch = item.matchStatus === 'mismatch';
@@ -902,15 +1006,72 @@ export const SortirCrudTab: React.FC<SortirCrudTabProps> = ({
             </table>
           </div>
 
-          {/* Clean Table Summary Footer */}
+          {/* Clean Table Summary & Pagination Footer */}
           <div className="px-4 py-2.5 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-            <span>
-              Total: <strong className="text-slate-800">{filteredAndSorted.length}</strong> bagging
-            </span>
-            <div className="flex items-center gap-3">
-              <span className="text-emerald-700 font-semibold">{matchTotal} Sesuai</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span>
+                Total: <strong className="text-slate-800">{filteredAndSorted.length.toLocaleString('id-ID')}</strong> bagging
+              </span>
+              <span className="text-emerald-700 font-semibold">{matchTotal.toLocaleString('id-ID')} Sesuai</span>
               {mismatchTotal > 0 && (
-                <span className="text-rose-600 font-semibold">{mismatchTotal} Salah Hub</span>
+                <span className="text-rose-600 font-semibold">{mismatchTotal.toLocaleString('id-ID')} Salah Hub</span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-slate-600">
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold"
+                title="Jumlah baris per halaman"
+              >
+                <option value={50}>50 / hal</option>
+                <option value={100}>100 / hal</option>
+                <option value={250}>250 / hal</option>
+                <option value={500}>500 / hal</option>
+              </select>
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage(1)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                    title="Halaman pertama"
+                  >
+                    <ChevronsLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                    title="Sebelumnya"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="px-2 font-semibold tabular-nums">
+                    {safePage.toLocaleString('id-ID')} / {totalPages.toLocaleString('id-ID')}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                    title="Berikutnya"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage(totalPages)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40"
+                    title="Halaman terakhir"
+                  >
+                    <ChevronsRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               )}
             </div>
           </div>

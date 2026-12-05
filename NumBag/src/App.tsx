@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -20,17 +20,21 @@ import {
   loadAllowDuplicate,
   loadBatchLabel,
   loadHubs,
-  loadOutboundItems,
   loadSoundEnabled,
   loadStrictHubMatch,
   saveActiveHubCode,
   saveAllowDuplicate,
   saveBatchLabel,
   saveHubs,
-  saveOutboundItems,
   saveSoundEnabled,
   saveStrictHubMatch,
 } from './utils/storage';
+import {
+  dbClearAllItems,
+  dbDeleteItems,
+  dbPutItems,
+  loadAllItemsFromDb,
+} from './utils/db';
 import { evaluateBagHubMatch } from './utils/hubMatcher';
 import { playDuplicateWarningTone, playScanSuccessTone } from './utils/sound';
 import { exportToExcel } from './utils/excelExport';
@@ -50,7 +54,8 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<AppTab>('scan');
   const [hubs, setHubs] = useState<HubItem[]>(() => loadHubs());
-  const [items, setItems] = useState<OutboundBagItem[]>(() => loadOutboundItems());
+  const [items, setItems] = useState<OutboundBagItem[]>([]);
+  const [isHydrating, setIsHydrating] = useState(true);
 
   const [activeHubCode, setActiveHubCode] = useState<string>(() => loadActiveHubCode());
   const [batchLabel, setBatchLabel] = useState<string>(() => loadBatchLabel());
@@ -63,7 +68,45 @@ export default function App() {
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  // O(1) lookup structures for 200k+ item scalability
+  const bagHubMapRef = useRef<Map<string, string>>(new Map());
+  const maxSortOrderRef = useRef<number>(0);
+
+  const rebuildItemIndexes = (list: OutboundBagItem[]) => {
+    const map = new Map<string, string>();
+    let maxOrder = 0;
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const item = list[i];
+      map.set(item.bagNumber.toUpperCase(), item.hubCode);
+      if (item.sortOrder > maxOrder) maxOrder = item.sortOrder;
+    }
+    bagHubMapRef.current = map;
+    maxSortOrderRef.current = maxOrder;
+  };
+
   const showToast = (msg: string) => setToast(msg);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadAllItemsFromDb().then((loaded) => {
+      if (cancelled) return;
+      setItems((prev) => {
+        if (prev.length === 0) {
+          rebuildItemIndexes(loaded);
+          return loaded;
+        }
+        const loadedIds = new Set(loaded.map((i) => i.id));
+        const pending = prev.filter((i) => !loadedIds.has(i.id));
+        const merged = [...pending, ...loaded];
+        rebuildItemIndexes(merged);
+        return merged;
+      });
+      setIsHydrating(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -72,7 +115,6 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => saveHubs(hubs), [hubs]);
-  useEffect(() => saveOutboundItems(items), [items]);
   useEffect(() => saveActiveHubCode(activeHubCode), [activeHubCode]);
   useEffect(() => saveBatchLabel(batchLabel), [batchLabel]);
   useEffect(() => saveSoundEnabled(soundEnabled), [soundEnabled]);
@@ -84,22 +126,25 @@ export default function App() {
     [hubs, activeHubCode]
   );
 
-  const activeHubItems = useMemo(
-    () =>
-      items
-        .filter((s) => s.hubCode === activeHubCode)
-        .sort((a, b) => new Date(b.scannedAt).getTime() - new Date(a.scannedAt).getTime()),
-    [items, activeHubCode]
-  );
+  const activeHubSummary = useMemo(() => {
+    let total = 0;
+    let match = 0;
+    let mismatch = 0;
+    const recent: OutboundBagItem[] = [];
+    for (const item of items) {
+      if (item.hubCode !== activeHubCode) continue;
+      total += 1;
+      if (item.matchStatus === 'match') match += 1;
+      else mismatch += 1;
+      if (recent.length < 80) recent.push(item);
+    }
+    return { total, match, mismatch, recent };
+  }, [items, activeHubCode]);
 
-  const hubMatchCount = useMemo(
-    () => activeHubItems.filter((i) => i.matchStatus === 'match').length,
-    [activeHubItems]
-  );
-  const hubMismatchCount = useMemo(
-    () => activeHubItems.filter((i) => i.matchStatus === 'mismatch').length,
-    [activeHubItems]
-  );
+  const hubTotalCount = activeHubSummary.total;
+  const hubMatchCount = activeHubSummary.match;
+  const hubMismatchCount = activeHubSummary.mismatch;
+  const recentHubItems = activeHubSummary.recent;
 
   const handleSelectHub = (hubCode: string) => {
     setActiveHubCode(hubCode);
@@ -117,13 +162,13 @@ export default function App() {
     }
 
     if (!allowDuplicate) {
-      const dup = items.find((s) => s.bagNumber.toUpperCase() === bagNumber.toUpperCase());
-      if (dup) {
+      const existingHub = bagHubMapRef.current.get(bagNumber.toUpperCase());
+      if (existingHub) {
         playDuplicateWarningTone(soundEnabled);
         return {
           ok: false,
           type: 'warning',
-          text: `Sudah ada di Hub ${dup.hubCode}: ${bagNumber}`,
+          text: `Sudah ada di Hub ${existingHub}: ${bagNumber}`,
         };
       }
     }
@@ -139,8 +184,8 @@ export default function App() {
       };
     }
 
-    const nextOrder =
-      items.length > 0 ? Math.max(...items.map((s) => s.sortOrder)) + 1 : 1;
+    const nextOrder = maxSortOrderRef.current + 1;
+    maxSortOrderRef.current = nextOrder;
 
     const newItem: OutboundBagItem = {
       id: generateId('bag'),
@@ -155,7 +200,9 @@ export default function App() {
       source,
     };
 
+    bagHubMapRef.current.set(bagNumber.toUpperCase(), activeHubCode);
     setItems((prev) => [newItem, ...prev]);
+    void dbPutItems([newItem]);
 
     if (matchRes.matchStatus === 'mismatch') {
       playDuplicateWarningTone(soundEnabled);
@@ -185,8 +232,8 @@ export default function App() {
     skippedDuplicates: number;
     rejectedMismatch: number;
   } => {
-    const existingSet = new Set(items.map((s) => s.bagNumber.toUpperCase()));
-    let maxOrder = items.length > 0 ? Math.max(...items.map((s) => s.sortOrder)) : 0;
+    const pendingSet = new Set<string>();
+    let maxOrder = maxSortOrderRef.current;
 
     const toAdd: OutboundBagItem[] = [];
     let mismatchCount = 0;
@@ -196,10 +243,10 @@ export default function App() {
     for (const raw of bagNumbers) {
       const code = raw.trim();
       if (!code) continue;
+      const upper = code.toUpperCase();
       if (
         !allowDuplicate &&
-        (existingSet.has(code.toUpperCase()) ||
-          toAdd.some((x) => x.bagNumber.toUpperCase() === code.toUpperCase()))
+        (bagHubMapRef.current.has(upper) || pendingSet.has(upper))
       ) {
         skippedDuplicates += 1;
         continue;
@@ -213,6 +260,7 @@ export default function App() {
       if (matchRes.matchStatus === 'mismatch') mismatchCount += 1;
 
       maxOrder += 1;
+      pendingSet.add(upper);
       toAdd.push({
         id: generateId('bag'),
         bagNumber: code,
@@ -228,7 +276,12 @@ export default function App() {
     }
 
     if (toAdd.length > 0) {
+      maxSortOrderRef.current = maxOrder;
+      for (const added of toAdd) {
+        bagHubMapRef.current.set(added.bagNumber.toUpperCase(), activeHubCode);
+      }
       setItems((prev) => [...toAdd.reverse(), ...prev]);
+      void dbPutItems(toAdd);
       if (mismatchCount > 0) playDuplicateWarningTone(soundEnabled);
       else playScanSuccessTone(soundEnabled);
     } else {
@@ -244,18 +297,23 @@ export default function App() {
   };
 
   const handleMoveItemToHub = (itemId: string, targetHubCode: string) => {
-    setItems((prev) =>
-      prev.map((item) => {
+    setItems((prev) => {
+      let updatedItem: OutboundBagItem | null = null;
+      const next = prev.map((item) => {
         if (item.id !== itemId) return item;
         const recheck = evaluateBagHubMatch(item.bagNumber, targetHubCode, hubs);
-        return {
+        updatedItem = {
           ...item,
           hubCode: targetHubCode,
           detectedHubCode: recheck.detectedHubCode,
           matchStatus: recheck.matchStatus,
         };
-      })
-    );
+        bagHubMapRef.current.set(item.bagNumber.toUpperCase(), targetHubCode);
+        return updatedItem;
+      });
+      if (updatedItem) void dbPutItems([updatedItem]);
+      return next;
+    });
     showToast(`Dipindahkan ke Hub ${targetHubCode}.`);
   };
 
@@ -265,14 +323,13 @@ export default function App() {
     batchLabel: string;
     note: string;
   }): { ok: boolean; message: string } => {
-    if (
-      !allowDuplicate &&
-      items.some((i) => i.bagNumber.toUpperCase() === data.bagNumber.toUpperCase())
-    ) {
+    const upper = data.bagNumber.toUpperCase();
+    if (!allowDuplicate && bagHubMapRef.current.has(upper)) {
       return { ok: false, message: `Nomor bagging "${data.bagNumber}" sudah ada.` };
     }
     const matchRes = evaluateBagHubMatch(data.bagNumber, data.hubCode, hubs);
-    const maxOrder = items.length > 0 ? Math.max(...items.map((s) => s.sortOrder)) : 0;
+    const nextOrder = maxSortOrderRef.current + 1;
+    maxSortOrderRef.current = nextOrder;
     const newItem: OutboundBagItem = {
       id: generateId('bag'),
       bagNumber: data.bagNumber,
@@ -280,12 +337,14 @@ export default function App() {
       detectedHubCode: matchRes.detectedHubCode,
       matchStatus: matchRes.matchStatus,
       batchLabel: data.batchLabel,
-      sortOrder: maxOrder + 1,
+      sortOrder: nextOrder,
       note: data.note,
       scannedAt: new Date().toISOString(),
       source: 'manual',
     };
+    bagHubMapRef.current.set(upper, data.hubCode);
     setItems((prev) => [newItem, ...prev]);
+    void dbPutItems([newItem]);
     showToast(`Bagging ditambahkan ke ${data.hubCode}.`);
     return { ok: true, message: 'OK' };
   };
@@ -301,42 +360,64 @@ export default function App() {
       sortOrder: number;
     }
   ) => {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              bagNumber: updates.bagNumber,
-              hubCode: updates.hubCode,
-              matchStatus: updates.matchStatus,
-              batchLabel: updates.batchLabel,
-              note: updates.note,
-              sortOrder: updates.sortOrder,
-            }
-          : item
-      )
-    );
+    setItems((prev) => {
+      let updatedItem: OutboundBagItem | null = null;
+      const next = prev.map((item) => {
+        if (item.id !== id) return item;
+        updatedItem = {
+          ...item,
+          bagNumber: updates.bagNumber,
+          hubCode: updates.hubCode,
+          matchStatus: updates.matchStatus,
+          batchLabel: updates.batchLabel,
+          note: updates.note,
+          sortOrder: updates.sortOrder,
+        };
+        return updatedItem;
+      });
+      rebuildItemIndexes(next);
+      if (updatedItem) void dbPutItems([updatedItem]);
+      return next;
+    });
     showToast('Data diperbarui.');
   };
 
   const handleDeleteItems = (ids: string[]) => {
     const idSet = new Set(ids);
-    setItems((prev) => prev.filter((item) => !idSet.has(item.id)));
+    setItems((prev) => {
+      const next = prev.filter((item) => !idSet.has(item.id));
+      rebuildItemIndexes(next);
+      return next;
+    });
+    void dbDeleteItems(ids);
     showToast(`${ids.length} data dihapus.`);
   };
 
   const handleClearAllOrHub = (hubCode: string) => {
     const msg =
       hubCode === 'ALL'
-        ? `Kosongkan semua ${items.length} data bagging?`
+        ? `Kosongkan semua ${items.length.toLocaleString('id-ID')} data bagging?`
         : `Kosongkan semua data bagging Hub ${hubCode}?`;
     if (!window.confirm(msg)) return;
 
     if (hubCode === 'ALL') {
       setItems([]);
+      bagHubMapRef.current.clear();
+      maxSortOrderRef.current = 0;
+      void dbClearAllItems();
       showToast('Semua data dikosongkan.');
     } else {
-      setItems((prev) => prev.filter((i) => i.hubCode !== hubCode));
+      setItems((prev) => {
+        const removedIds: string[] = [];
+        const kept: OutboundBagItem[] = [];
+        for (const item of prev) {
+          if (item.hubCode === hubCode) removedIds.push(item.id);
+          else kept.push(item);
+        }
+        rebuildItemIndexes(kept);
+        if (removedIds.length > 0) void dbDeleteItems(removedIds);
+        return kept;
+      });
       showToast(`Data Hub ${hubCode} dikosongkan.`);
     }
   };
@@ -358,26 +439,42 @@ export default function App() {
       if (!a || !b) return prev;
       const orderA = a.sortOrder;
       const orderB = b.sortOrder;
-      return prev.map((item) => {
-        if (item.id === id)
-          return {
+      const changed: OutboundBagItem[] = [];
+      const next = prev.map((item) => {
+        if (item.id === id) {
+          const updated = {
             ...item,
             sortOrder: orderB === orderA ? orderA + (direction === 'up' ? -1 : 1) : orderB,
           };
-        if (item.id === targetId) return { ...item, sortOrder: orderA };
+          changed.push(updated);
+          return updated;
+        }
+        if (item.id === targetId) {
+          const updated = { ...item, sortOrder: orderA };
+          changed.push(updated);
+          return updated;
+        }
         return item;
       });
+      if (changed.length > 0) void dbPutItems(changed);
+      return next;
     });
   };
 
   const handleApplyClickOrder = (orderedIds: string[]) => {
     const rank = new Map<string, number>();
     orderedIds.forEach((id, index) => rank.set(id, index + 1));
-    setItems((prev) =>
-      prev.map((item) =>
-        rank.has(item.id) ? { ...item, sortOrder: rank.get(item.id)! } : item
-      )
-    );
+    setItems((prev) => {
+      const changed: OutboundBagItem[] = [];
+      const next = prev.map((item) => {
+        if (!rank.has(item.id)) return item;
+        const updated = { ...item, sortOrder: rank.get(item.id)! };
+        changed.push(updated);
+        return updated;
+      });
+      if (changed.length > 0) void dbPutItems(changed);
+      return next;
+    });
     showToast('Urutan disimpan.');
   };
 
@@ -428,9 +525,18 @@ export default function App() {
       )
     );
     if (oldCode !== updates.code) {
-      setItems((prev) =>
-        prev.map((s) => (s.hubCode === oldCode ? { ...s, hubCode: updates.code } : s))
-      );
+      setItems((prev) => {
+        const changed: OutboundBagItem[] = [];
+        const next = prev.map((s) => {
+          if (s.hubCode !== oldCode) return s;
+          const updated = { ...s, hubCode: updates.code };
+          changed.push(updated);
+          return updated;
+        });
+        rebuildItemIndexes(next);
+        if (changed.length > 0) void dbPutItems(changed);
+        return next;
+      });
       if (activeHubCode === oldCode) setActiveHubCode(updates.code);
     }
     showToast(`Hub ${updates.code} diperbarui.`);
@@ -636,7 +742,7 @@ export default function App() {
           <div className="space-y-4">
             <OutboundHeaderBar
               activeHub={activeHub}
-              hubTotalCount={activeHubItems.length}
+              hubTotalCount={hubTotalCount}
               hubMatchCount={hubMatchCount}
               hubMismatchCount={hubMismatchCount}
               batchLabel={batchLabel}
@@ -662,10 +768,10 @@ export default function App() {
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-700">
-                  Hasil Scan — {activeHubCode} ({activeHubItems.length})
+                  Hasil Scan — {activeHubCode} ({hubTotalCount.toLocaleString('id-ID')})
                 </span>
                 <div className="flex items-center gap-2">
-                  {activeHubItems.length > 0 && (
+                  {hubTotalCount > 0 && (
                     <button
                       type="button"
                       onClick={() => handleClearAllOrHub(activeHubCode)}
@@ -689,13 +795,17 @@ export default function App() {
                 </div>
               </div>
 
-              {activeHubItems.length === 0 ? (
+              {isHydrating ? (
+                <div className="py-8 px-4 text-center text-xs text-slate-400">
+                  Memuat data dari penyimpanan lokal...
+                </div>
+              ) : recentHubItems.length === 0 ? (
                 <div className="py-8 px-4 text-center text-xs text-slate-400">
                   Belum ada nomor bagging di Hub {activeHubCode}.
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-                  {activeHubItems.map((item, idx) => {
+                  {recentHubItems.map((item, idx) => {
                     const isMismatch = item.matchStatus === 'mismatch';
                     return (
                       <div
@@ -705,8 +815,8 @@ export default function App() {
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-[11px] font-semibold text-slate-400 w-5 shrink-0">
-                            {activeHubItems.length - idx}.
+                          <span className="text-[11px] font-semibold text-slate-400 w-7 shrink-0 tabular-nums">
+                            {hubTotalCount - idx}.
                           </span>
                           <div className="min-w-0">
                             <p className="font-mono text-xs sm:text-sm font-bold text-slate-900 truncate">
@@ -756,6 +866,18 @@ export default function App() {
                       </div>
                     );
                   })}
+                  {hubTotalCount > recentHubItems.length && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSortirFilterHub(activeHubCode);
+                        setActiveTab('sortir');
+                      }}
+                      className="w-full py-2.5 px-4 text-center text-[11px] font-semibold text-sky-700 bg-sky-50/60 hover:bg-sky-50 transition"
+                    >
+                      Menampilkan {recentHubItems.length} terbaru dari {hubTotalCount.toLocaleString('id-ID')} data — lihat semua di Sortir Hub →
+                    </button>
+                  )}
                 </div>
               )}
             </div>

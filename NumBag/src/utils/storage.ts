@@ -49,8 +49,16 @@ export function loadHubs(): HubItem[] {
   }
 }
 
+function safeSetItem(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota / privacy-mode errors
+  }
+}
+
 export function saveHubs(hubs: HubItem[]): void {
-  localStorage.setItem(KEYS.hubs, JSON.stringify(hubs));
+  safeSetItem(KEYS.hubs, JSON.stringify(hubs));
 }
 
 export function loadOutboundItems(): OutboundBagItem[] {
@@ -65,7 +73,7 @@ export function loadOutboundItems(): OutboundBagItem[] {
 }
 
 export function saveOutboundItems(items: OutboundBagItem[]): void {
-  localStorage.setItem(KEYS.items, JSON.stringify(items));
+  safeSetItem(KEYS.items, JSON.stringify(items));
 }
 
 export function loadActiveHubCode(): string {
@@ -73,7 +81,7 @@ export function loadActiveHubCode(): string {
 }
 
 export function saveActiveHubCode(code: string): void {
-  localStorage.setItem(KEYS.activeHubCode, code);
+  safeSetItem(KEYS.activeHubCode, code);
 }
 
 export function loadBatchLabel(): string {
@@ -81,7 +89,7 @@ export function loadBatchLabel(): string {
 }
 
 export function saveBatchLabel(label: string): void {
-  localStorage.setItem(KEYS.batchLabel, label);
+  safeSetItem(KEYS.batchLabel, label);
 }
 
 export function loadSoundEnabled(): boolean {
@@ -90,7 +98,7 @@ export function loadSoundEnabled(): boolean {
 }
 
 export function saveSoundEnabled(enabled: boolean): void {
-  localStorage.setItem(KEYS.soundEnabled, String(enabled));
+  safeSetItem(KEYS.soundEnabled, String(enabled));
 }
 
 export function loadAllowDuplicate(): boolean {
@@ -99,7 +107,7 @@ export function loadAllowDuplicate(): boolean {
 }
 
 export function saveAllowDuplicate(allow: boolean): void {
-  localStorage.setItem(KEYS.allowDuplicate, String(allow));
+  safeSetItem(KEYS.allowDuplicate, String(allow));
 }
 
 export function loadStrictHubMatch(): boolean {
@@ -108,5 +116,5 @@ export function loadStrictHubMatch(): boolean {
 }
 
 export function saveStrictHubMatch(strict: boolean): void {
-  localStorage.setItem(KEYS.strictHubMatch, String(strict));
+  safeSetItem(KEYS.strictHubMatch, String(strict));
 }
