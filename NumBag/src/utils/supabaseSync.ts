@@ -12,6 +12,7 @@ export const TABLES = {
 
 interface HubRow {
   id: string;
+  user_id: string;
   code: string;
   label: string;
   sort_order: number;
@@ -21,6 +22,7 @@ interface HubRow {
 
 interface OutboundRow {
   id: string;
+  user_id: string;
   bag_number: string;
   hub_code: string;
   detected_hub_code: string | null;
@@ -34,6 +36,7 @@ interface OutboundRow {
 
 interface IncomingRow {
   id: string;
+  user_id: string;
   code: string;
   batch_label: string;
   sort_order: number;
@@ -53,9 +56,10 @@ function toHubItem(row: HubRow): HubItem {
   };
 }
 
-function toHubRow(item: HubItem): HubRow {
+function toHubRow(userId: string, item: HubItem): HubRow {
   return {
     id: item.id,
+    user_id: userId,
     code: item.code,
     label: item.label,
     sort_order: item.sortOrder,
@@ -79,9 +83,10 @@ function toOutboundItem(row: OutboundRow): OutboundBagItem {
   };
 }
 
-function toOutboundRow(item: OutboundBagItem): OutboundRow {
+function toOutboundRow(userId: string, item: OutboundBagItem): OutboundRow {
   return {
     id: item.id,
+    user_id: userId,
     bag_number: item.bagNumber,
     hub_code: item.hubCode,
     detected_hub_code: item.detectedHubCode,
@@ -106,9 +111,10 @@ function toIncomingItem(row: IncomingRow): IncomingItem {
   };
 }
 
-function toIncomingRow(item: IncomingItem): IncomingRow {
+function toIncomingRow(userId: string, item: IncomingItem): IncomingRow {
   return {
     id: item.id,
+    user_id: userId,
     code: item.code,
     batch_label: item.batchLabel,
     sort_order: item.sortOrder,
@@ -123,12 +129,20 @@ export function isSchemaMissingError(err: unknown): boolean {
   const e = err as { code?: string; message?: string };
   return (
     e.code === 'PGRST205' ||
+    e.code === 'PGRST204' ||
     e.code === '42P01' ||
-    Boolean(e.message && /Could not find the table|does not exist/i.test(e.message))
+    e.code === '42703' ||
+    Boolean(
+      e.message &&
+        /Could not find the table|Could not find the 'user_id' column|does not exist/i.test(
+          e.message
+        )
+    )
   );
 }
 
 async function fetchPaged<Row>(
+  userId: string,
   table: string,
   orderColumn: string,
   ascending: boolean
@@ -141,6 +155,7 @@ async function fetchPaged<Row>(
     const { data, error } = await supabase
       .from(table)
       .select('*')
+      .eq('user_id', userId)
       .order(orderColumn, { ascending })
       .range(from, from + PAGE_SIZE - 1);
 
@@ -154,15 +169,15 @@ async function fetchPaged<Row>(
   return all;
 }
 
-export async function fetchAllFromSupabase(): Promise<{
+export async function fetchAllFromSupabase(userId: string): Promise<{
   hubs: HubItem[];
   outbound: OutboundBagItem[];
   incoming: IncomingItem[];
 }> {
   const [hubRows, outboundRows, incomingRows] = await Promise.all([
-    fetchPaged<HubRow>(TABLES.hubs, 'sort_order', true),
-    fetchPaged<OutboundRow>(TABLES.outbound, 'scanned_at', false),
-    fetchPaged<IncomingRow>(TABLES.incoming, 'scanned_at', false),
+    fetchPaged<HubRow>(userId, TABLES.hubs, 'sort_order', true),
+    fetchPaged<OutboundRow>(userId, TABLES.outbound, 'scanned_at', false),
+    fetchPaged<IncomingRow>(userId, TABLES.incoming, 'scanned_at', false),
   ]);
 
   return {
@@ -182,88 +197,121 @@ async function chunkedUpsert<Row extends object>(table: string, rows: Row[]): Pr
   }
 }
 
-async function chunkedDelete(table: string, ids: string[]): Promise<void> {
+async function chunkedDelete(
+  userId: string,
+  table: string,
+  ids: string[]
+): Promise<void> {
   if (ids.length === 0) return;
   const CHUNK = 200;
   for (let i = 0; i < ids.length; i += CHUNK) {
     const slice = ids.slice(i, i + CHUNK);
-    const { error } = await supabase.from(table).delete().in('id', slice);
+    const { error } = await supabase
+      .from(table)
+      .delete()
+      .eq('user_id', userId)
+      .in('id', slice);
     if (error) throw error;
   }
 }
 
-export async function syncUpsertHubs(hubs: HubItem[]): Promise<void> {
+export async function syncUpsertHubs(userId: string, hubs: HubItem[]): Promise<void> {
   try {
-    await chunkedUpsert(TABLES.hubs, hubs.map(toHubRow));
+    await chunkedUpsert(
+      TABLES.hubs,
+      hubs.map((h) => toHubRow(userId, h))
+    );
   } catch {
     // Handled gracefully offline / missing schema
   }
 }
 
-export async function syncDeleteHubs(ids: string[]): Promise<void> {
+export async function syncDeleteHubs(userId: string, ids: string[]): Promise<void> {
   try {
-    await chunkedDelete(TABLES.hubs, ids);
+    await chunkedDelete(userId, TABLES.hubs, ids);
   } catch {
     // Ignore transient sync errors
   }
 }
 
-export async function syncReplaceHubs(hubs: HubItem[]): Promise<void> {
+export async function syncReplaceHubs(userId: string, hubs: HubItem[]): Promise<void> {
   try {
-    await supabase.from(TABLES.hubs).delete().neq('id', '');
-    await chunkedUpsert(TABLES.hubs, hubs.map(toHubRow));
+    await supabase.from(TABLES.hubs).delete().eq('user_id', userId);
+    await chunkedUpsert(
+      TABLES.hubs,
+      hubs.map((h) => toHubRow(userId, h))
+    );
   } catch {
     // Ignore transient sync errors
   }
 }
 
-export async function syncUpsertOutbound(items: OutboundBagItem[]): Promise<void> {
+export async function syncUpsertOutbound(
+  userId: string,
+  items: OutboundBagItem[]
+): Promise<void> {
   try {
-    await chunkedUpsert(TABLES.outbound, items.map(toOutboundRow));
+    await chunkedUpsert(
+      TABLES.outbound,
+      items.map((i) => toOutboundRow(userId, i))
+    );
   } catch {
     // Ignore transient sync errors
   }
 }
 
-export async function syncDeleteOutbound(ids: string[]): Promise<void> {
+export async function syncDeleteOutbound(userId: string, ids: string[]): Promise<void> {
   try {
-    await chunkedDelete(TABLES.outbound, ids);
+    await chunkedDelete(userId, TABLES.outbound, ids);
   } catch {
     // Ignore transient sync errors
   }
 }
 
-export async function syncClearOutbound(hubCode?: string): Promise<void> {
+export async function syncClearOutbound(
+  userId: string,
+  hubCode?: string
+): Promise<void> {
   try {
     if (hubCode && hubCode !== 'ALL') {
-      await supabase.from(TABLES.outbound).delete().eq('hub_code', hubCode);
+      await supabase
+        .from(TABLES.outbound)
+        .delete()
+        .eq('user_id', userId)
+        .eq('hub_code', hubCode);
     } else {
-      await supabase.from(TABLES.outbound).delete().neq('id', '');
+      await supabase.from(TABLES.outbound).delete().eq('user_id', userId);
     }
   } catch {
     // Ignore transient sync errors
   }
 }
 
-export async function syncUpsertIncoming(items: IncomingItem[]): Promise<void> {
+export async function syncUpsertIncoming(
+  userId: string,
+  items: IncomingItem[]
+): Promise<void> {
   try {
-    await chunkedUpsert(TABLES.incoming, items.map(toIncomingRow));
+    await chunkedUpsert(
+      TABLES.incoming,
+      items.map((i) => toIncomingRow(userId, i))
+    );
   } catch {
     // Ignore transient sync errors
   }
 }
 
-export async function syncDeleteIncoming(ids: string[]): Promise<void> {
+export async function syncDeleteIncoming(userId: string, ids: string[]): Promise<void> {
   try {
-    await chunkedDelete(TABLES.incoming, ids);
+    await chunkedDelete(userId, TABLES.incoming, ids);
   } catch {
     // Ignore transient sync errors
   }
 }
 
-export async function syncClearIncoming(): Promise<void> {
+export async function syncClearIncoming(userId: string): Promise<void> {
   try {
-    await supabase.from(TABLES.incoming).delete().neq('id', '');
+    await supabase.from(TABLES.incoming).delete().eq('user_id', userId);
   } catch {
     // Ignore transient sync errors
   }
@@ -284,12 +332,16 @@ export interface RealtimeCallbacks {
   onConnectionChange: (connected: boolean) => void;
 }
 
-export function subscribeNumBagRealtime(callbacks: RealtimeCallbacks): () => void {
+export function subscribeNumBagRealtime(
+  userId: string,
+  callbacks: RealtimeCallbacks
+): () => void {
+  const userFilter = `user_id=eq.${userId}`;
   const channel: RealtimeChannel = supabase
-    .channel('numbag-realtime-sync')
+    .channel(`numbag-realtime-${userId}`)
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: TABLES.hubs },
+      { event: '*', schema: 'public', table: TABLES.hubs, filter: userFilter },
       (payload) => {
         if (payload.eventType === 'DELETE') {
           const oldRow = payload.old as Partial<HubRow>;
@@ -304,7 +356,7 @@ export function subscribeNumBagRealtime(callbacks: RealtimeCallbacks): () => voi
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: TABLES.outbound },
+      { event: '*', schema: 'public', table: TABLES.outbound, filter: userFilter },
       (payload) => {
         if (payload.eventType === 'DELETE') {
           const oldRow = payload.old as Partial<OutboundRow>;
@@ -319,7 +371,7 @@ export function subscribeNumBagRealtime(callbacks: RealtimeCallbacks): () => voi
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: TABLES.incoming },
+      { event: '*', schema: 'public', table: TABLES.incoming, filter: userFilter },
       (payload) => {
         if (payload.eventType === 'DELETE') {
           const oldRow = payload.old as Partial<IncomingRow>;

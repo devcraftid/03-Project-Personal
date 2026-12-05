@@ -112,10 +112,11 @@ const HUB_LABELS: Record<string, string> = {
   SOQ: 'Sorong',
 };
 
-export function createDefaultHubs(): HubItem[] {
+export function createDefaultHubs(userId?: string): HubItem[] {
   const now = new Date().toISOString();
+  const prefix = userId ? `${userId.slice(0, 8)}-` : '';
   return DEFAULT_HUB_CODES.map((code, index) => ({
-    id: `hub-${code}`,
+    id: `${prefix}hub-${code}`,
     code,
     label: HUB_LABELS[code] ?? `Hub ${code}`,
     sortOrder: index + 1,

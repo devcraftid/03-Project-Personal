@@ -1,4 +1,4 @@
-import { HubItem, OutboundBagItem } from '../types';
+import { HubItem } from '../types';
 import { createDefaultHubs } from '../data/defaultHubs';
 
 const LEGACY_V1_KEYS = [
@@ -11,17 +11,9 @@ const LEGACY_V1_KEYS = [
   'numbag_allow_dup_v1',
 ];
 
-const KEYS = {
-  hubs: 'numbag_outbound_hubs_v2',
-  items: 'numbag_outbound_items_v2',
-  activeHubCode: 'numbag_outbound_active_hub_v2',
-  batchLabel: 'numbag_outbound_batch_v2',
-  soundEnabled: 'numbag_outbound_sound_v2',
-  allowDuplicate: 'numbag_outbound_allow_dup_v2',
-  strictHubMatch: 'numbag_outbound_strict_hub_v2',
-  incomingBatchLabel: 'numbag_incoming_batch_v1',
-  incomingAllowDuplicate: 'numbag_incoming_allow_dup_v1',
-};
+function userKey(userId: string, suffix: string): string {
+  return `numbag_${userId}_${suffix}`;
+}
 
 export function clearLegacyV1Data(): void {
   try {
@@ -40,17 +32,6 @@ export function generateId(prefix = 'id'): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function loadHubs(): HubItem[] {
-  try {
-    const raw = localStorage.getItem(KEYS.hubs);
-    if (!raw) return createDefaultHubs();
-    const parsed = JSON.parse(raw) as HubItem[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : createDefaultHubs();
-  } catch {
-    return createDefaultHubs();
-  }
-}
-
 function safeSetItem(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
@@ -59,81 +40,77 @@ function safeSetItem(key: string, value: string): void {
   }
 }
 
-export function saveHubs(hubs: HubItem[]): void {
-  safeSetItem(KEYS.hubs, JSON.stringify(hubs));
-}
-
-export function loadOutboundItems(): OutboundBagItem[] {
+export function loadHubs(userId: string): HubItem[] {
   try {
-    const raw = localStorage.getItem(KEYS.items);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as OutboundBagItem[];
-    return Array.isArray(parsed) ? parsed : [];
+    const raw = localStorage.getItem(userKey(userId, 'hubs_v2'));
+    if (!raw) return createDefaultHubs(userId);
+    const parsed = JSON.parse(raw) as HubItem[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : createDefaultHubs(userId);
   } catch {
-    return [];
+    return createDefaultHubs(userId);
   }
 }
 
-export function saveOutboundItems(items: OutboundBagItem[]): void {
-  safeSetItem(KEYS.items, JSON.stringify(items));
+export function saveHubs(userId: string, hubs: HubItem[]): void {
+  safeSetItem(userKey(userId, 'hubs_v2'), JSON.stringify(hubs));
 }
 
-export function loadActiveHubCode(): string {
-  return localStorage.getItem(KEYS.activeHubCode) || 'BDO';
+export function loadActiveHubCode(userId: string): string {
+  return localStorage.getItem(userKey(userId, 'active_hub_v2')) || 'BDO';
 }
 
-export function saveActiveHubCode(code: string): void {
-  safeSetItem(KEYS.activeHubCode, code);
+export function saveActiveHubCode(userId: string, code: string): void {
+  safeSetItem(userKey(userId, 'active_hub_v2'), code);
 }
 
-export function loadBatchLabel(): string {
-  return localStorage.getItem(KEYS.batchLabel) || '';
+export function loadBatchLabel(userId: string): string {
+  return localStorage.getItem(userKey(userId, 'batch_v2')) || '';
 }
 
-export function saveBatchLabel(label: string): void {
-  safeSetItem(KEYS.batchLabel, label);
+export function saveBatchLabel(userId: string, label: string): void {
+  safeSetItem(userKey(userId, 'batch_v2'), label);
 }
 
-export function loadSoundEnabled(): boolean {
-  const raw = localStorage.getItem(KEYS.soundEnabled);
+export function loadSoundEnabled(userId: string): boolean {
+  const raw = localStorage.getItem(userKey(userId, 'sound_v2'));
   return raw === null ? true : raw === 'true';
 }
 
-export function saveSoundEnabled(enabled: boolean): void {
-  safeSetItem(KEYS.soundEnabled, String(enabled));
+export function saveSoundEnabled(userId: string, enabled: boolean): void {
+  safeSetItem(userKey(userId, 'sound_v2'), String(enabled));
 }
 
-export function loadAllowDuplicate(): boolean {
-  const raw = localStorage.getItem(KEYS.allowDuplicate);
+export function loadAllowDuplicate(userId: string): boolean {
+  const raw = localStorage.getItem(userKey(userId, 'allow_dup_v2'));
   return raw === null ? false : raw === 'true';
 }
 
-export function saveAllowDuplicate(allow: boolean): void {
-  safeSetItem(KEYS.allowDuplicate, String(allow));
+export function saveAllowDuplicate(userId: string, allow: boolean): void {
+  safeSetItem(userKey(userId, 'allow_dup_v2'), String(allow));
 }
 
-export function loadStrictHubMatch(): boolean {
-  const raw = localStorage.getItem(KEYS.strictHubMatch);
+export function loadStrictHubMatch(userId: string): boolean {
+  const raw = localStorage.getItem(userKey(userId, 'strict_hub_v2'));
   return raw === null ? false : raw === 'true';
 }
 
-export function saveStrictHubMatch(strict: boolean): void {
-  safeSetItem(KEYS.strictHubMatch, String(strict));
+export function saveStrictHubMatch(userId: string, strict: boolean): void {
+  safeSetItem(userKey(userId, 'strict_hub_v2'), String(strict));
 }
 
-export function loadIncomingBatchLabel(): string {
-  return localStorage.getItem(KEYS.incomingBatchLabel) || '';
+export function loadIncomingBatchLabel(userId: string): string {
+  return localStorage.getItem(userKey(userId, 'incoming_batch_v1')) || '';
 }
 
-export function saveIncomingBatchLabel(label: string): void {
-  safeSetItem(KEYS.incomingBatchLabel, label);
+export function saveIncomingBatchLabel(userId: string, label: string): void {
+  safeSetItem(userKey(userId, 'incoming_batch_v1'), label);
 }
 
-export function loadIncomingAllowDuplicate(): boolean {
-  const raw = localStorage.getItem(KEYS.incomingAllowDuplicate);
+export function loadIncomingAllowDuplicate(userId: string): boolean {
+  const raw = localStorage.getItem(userKey(userId, 'incoming_allow_dup_v1'));
   return raw === null ? false : raw === 'true';
 }
 
-export function saveIncomingAllowDuplicate(allow: boolean): void {
-  safeSetItem(KEYS.incomingAllowDuplicate, String(allow));
+export function saveIncomingAllowDuplicate(userId: string, allow: boolean): void {
+  safeSetItem(userKey(userId, 'incoming_allow_dup_v1'), String(allow));
 }

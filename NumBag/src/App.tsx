@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,11 +8,14 @@ import {
   ClipboardList,
   Eraser,
   FileSpreadsheet,
+  Loader2,
+  LogOut,
   MapPin,
   PackageCheck,
   QrCode,
   Trash2,
 } from 'lucide-react';
+import { supabase } from './lib/supabaseClient';
 import { AppTab, HubItem, HubMatchStatus, IncomingItem, OutboundBagItem } from './types';
 import { createDefaultHubs } from './data/defaultHubs';
 import {
@@ -65,6 +69,7 @@ import { evaluateBagHubMatch } from './utils/hubMatcher';
 import { playDuplicateWarningTone, playScanSuccessTone } from './utils/sound';
 import { exportIncomingToExcel, exportToExcel } from './utils/excelExport';
 import { shareIncomingToWhatsApp, shareSortirToWhatsApp } from './utils/whatsappShare';
+import { AuthScreen } from './components/AuthScreen';
 import { HubPickerModal } from './components/HubPickerModal';
 import { OutboundHeaderBar } from './components/OutboundHeaderBar';
 import { QrScannerPanel, ScanFeedback } from './components/QrScannerPanel';
@@ -75,28 +80,87 @@ import { ExcelExportModal } from './components/ExcelExportModal';
 import { SupabaseSetupModal } from './components/SupabaseSetupModal';
 
 export default function App() {
-  useState(() => {
+  const [authLoading, setAuthLoading] = useState(true);
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
     clearLegacyV1Data();
-    return true;
-  });
+
+    let mounted = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setUser(data.session?.user ?? null);
+      setAuthLoading(false);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setAuthLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+  };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#F6F8FB] flex flex-col items-center justify-center gap-3 text-slate-500">
+        <Loader2 className="w-7 h-7 animate-spin text-sky-600" />
+        <p className="text-xs font-semibold">Memeriksa sesi login...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen />;
+  }
+
+  return <NumBagWorkspace key={user.id} user={user} onLogout={handleLogout} />;
+}
+
+interface NumBagWorkspaceProps {
+  user: User;
+  onLogout: () => Promise<void>;
+}
+
+const NumBagWorkspace: React.FC<NumBagWorkspaceProps> = ({ user, onLogout }) => {
+  const userId = user.id;
+  const userDisplay =
+    (user.user_metadata?.full_name as string | undefined)?.trim() ||
+    user.email?.split('@')[0] ||
+    'Akun';
 
   const [activeTab, setActiveTab] = useState<AppTab>('scan');
-  const [hubs, setHubs] = useState<HubItem[]>(() => loadHubs());
+  const [hubs, setHubs] = useState<HubItem[]>(() => loadHubs(userId));
   const [items, setItems] = useState<OutboundBagItem[]>([]);
   const [incomingItems, setIncomingItems] = useState<IncomingItem[]>([]);
   const [isHydrating, setIsHydrating] = useState(true);
 
-  const [activeHubCode, setActiveHubCode] = useState<string>(() => loadActiveHubCode());
-  const [batchLabel, setBatchLabel] = useState<string>(() => loadBatchLabel());
+  const [activeHubCode, setActiveHubCode] = useState<string>(() =>
+    loadActiveHubCode(userId)
+  );
+  const [batchLabel, setBatchLabel] = useState<string>(() => loadBatchLabel(userId));
   const [incomingBatchLabel, setIncomingBatchLabel] = useState<string>(() =>
-    loadIncomingBatchLabel()
+    loadIncomingBatchLabel(userId)
   );
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
-  const [allowDuplicate, setAllowDuplicate] = useState<boolean>(() => loadAllowDuplicate());
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
+    loadSoundEnabled(userId)
+  );
+  const [allowDuplicate, setAllowDuplicate] = useState<boolean>(() =>
+    loadAllowDuplicate(userId)
+  );
   const [incomingAllowDuplicate, setIncomingAllowDuplicate] = useState<boolean>(() =>
-    loadIncomingAllowDuplicate()
+    loadIncomingAllowDuplicate(userId)
   );
-  const [strictHubMatch, setStrictHubMatch] = useState<boolean>(() => loadStrictHubMatch());
+  const [strictHubMatch, setStrictHubMatch] = useState<boolean>(() =>
+    loadStrictHubMatch(userId)
+  );
 
   const [sortirFilterHub, setSortirFilterHub] = useState<string>('ALL');
   const [hubPickerOpen, setHubPickerOpen] = useState(false);
@@ -151,7 +215,7 @@ export default function App() {
       realtimeUnsubRef.current = null;
     }
 
-    realtimeUnsubRef.current = subscribeNumBagRealtime({
+    realtimeUnsubRef.current = subscribeNumBagRealtime(userId, {
       onConnectionChange: (connected) => {
         setSyncStatus((prev) => {
           if (prev === 'schema_missing') return prev;
@@ -178,7 +242,7 @@ export default function App() {
             rebuildItemIndexes(next);
             return next;
           });
-          void dbDeleteItems([oldId]);
+          void dbDeleteItems(userId, [oldId]);
           return;
         }
         if (!outItem) return;
@@ -207,7 +271,7 @@ export default function App() {
           }
           return [outItem, ...prev];
         });
-        void dbPutItems([outItem]);
+        void dbPutItems(userId, [outItem]);
       },
       onIncomingEvent: (type, inItem, oldId) => {
         if (type === 'DELETE' && oldId) {
@@ -217,7 +281,7 @@ export default function App() {
             rebuildIncomingIndexes(next);
             return next;
           });
-          void dbDeleteIncomingItems([oldId]);
+          void dbDeleteIncomingItems(userId, [oldId]);
           return;
         }
         if (!inItem) return;
@@ -244,27 +308,30 @@ export default function App() {
           }
           return [inItem, ...prev];
         });
-        void dbPutIncomingItems([inItem]);
+        void dbPutIncomingItems(userId, [inItem]);
       },
     });
   };
 
   const connectAndSyncSupabase = async () => {
     setSyncStatus('connecting');
-    try {
-      const remote = await fetchAllFromSupabase();
+    const seedOutboundKey = `numbag_${userId}_cloud_seeded_outbound`;
+    const seedIncomingKey = `numbag_${userId}_cloud_seeded_incoming`;
 
-      // Sync Hubs
+    try {
+      const remote = await fetchAllFromSupabase(userId);
+
+      // Sync Hubs for this user
       if (remote.hubs.length > 0) {
         setHubs(remote.hubs);
       } else if (hubsRef.current.length > 0) {
-        void syncUpsertHubs(hubsRef.current);
+        void syncUpsertHubs(userId, hubsRef.current);
       }
 
-      // Sync Outbound
+      // Sync Outbound for this user
       if (remote.outbound.length > 0) {
         try {
-          localStorage.setItem('numbag_cloud_seeded_outbound', '1');
+          localStorage.setItem(seedOutboundKey, '1');
         } catch {
           // Ignore storage error
         }
@@ -277,24 +344,24 @@ export default function App() {
         });
         rebuildItemIndexes(merged);
         setItems(merged);
-        void dbReplaceAllItems(merged);
-        if (localOnly.length > 0) void syncUpsertOutbound(localOnly);
+        void dbReplaceAllItems(userId, merged);
+        if (localOnly.length > 0) void syncUpsertOutbound(userId, localOnly);
       } else if (itemsRef.current.length > 0) {
-        const alreadySeeded = localStorage.getItem('numbag_cloud_seeded_outbound') === '1';
+        const alreadySeeded = localStorage.getItem(seedOutboundKey) === '1';
         if (!alreadySeeded) {
-          void syncUpsertOutbound(itemsRef.current);
+          void syncUpsertOutbound(userId, itemsRef.current);
           try {
-            localStorage.setItem('numbag_cloud_seeded_outbound', '1');
+            localStorage.setItem(seedOutboundKey, '1');
           } catch {
             // Ignore storage error
           }
         }
       }
 
-      // Sync Incoming
+      // Sync Incoming for this user
       if (remote.incoming.length > 0) {
         try {
-          localStorage.setItem('numbag_cloud_seeded_incoming', '1');
+          localStorage.setItem(seedIncomingKey, '1');
         } catch {
           // Ignore storage error
         }
@@ -307,14 +374,14 @@ export default function App() {
         });
         rebuildIncomingIndexes(merged);
         setIncomingItems(merged);
-        void dbReplaceAllIncomingItems(merged);
-        if (localOnly.length > 0) void syncUpsertIncoming(localOnly);
+        void dbReplaceAllIncomingItems(userId, merged);
+        if (localOnly.length > 0) void syncUpsertIncoming(userId, localOnly);
       } else if (incomingItemsRef.current.length > 0) {
-        const alreadySeeded = localStorage.getItem('numbag_cloud_seeded_incoming') === '1';
+        const alreadySeeded = localStorage.getItem(seedIncomingKey) === '1';
         if (!alreadySeeded) {
-          void syncUpsertIncoming(incomingItemsRef.current);
+          void syncUpsertIncoming(userId, incomingItemsRef.current);
           try {
-            localStorage.setItem('numbag_cloud_seeded_incoming', '1');
+            localStorage.setItem(seedIncomingKey, '1');
           } catch {
             // Ignore storage error
           }
@@ -334,35 +401,36 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([loadAllItemsFromDb(), loadAllIncomingItemsFromDb()]).then(
-      ([loadedOutbound, loadedIncoming]) => {
-        if (cancelled) return;
-        setItems((prev) => {
-          if (prev.length === 0) {
-            rebuildItemIndexes(loadedOutbound);
-            return loadedOutbound;
-          }
-          const loadedIds = new Set(loadedOutbound.map((i) => i.id));
-          const pending = prev.filter((i) => !loadedIds.has(i.id));
-          const merged = [...pending, ...loadedOutbound];
-          rebuildItemIndexes(merged);
-          return merged;
-        });
-        setIncomingItems((prev) => {
-          if (prev.length === 0) {
-            rebuildIncomingIndexes(loadedIncoming);
-            return loadedIncoming;
-          }
-          const loadedIds = new Set(loadedIncoming.map((i) => i.id));
-          const pending = prev.filter((i) => !loadedIds.has(i.id));
-          const merged = [...pending, ...loadedIncoming];
-          rebuildIncomingIndexes(merged);
-          return merged;
-        });
-        setIsHydrating(false);
-        void connectAndSyncSupabase();
-      }
-    );
+    void Promise.all([
+      loadAllItemsFromDb(userId),
+      loadAllIncomingItemsFromDb(userId),
+    ]).then(([loadedOutbound, loadedIncoming]) => {
+      if (cancelled) return;
+      setItems((prev) => {
+        if (prev.length === 0) {
+          rebuildItemIndexes(loadedOutbound);
+          return loadedOutbound;
+        }
+        const loadedIds = new Set(loadedOutbound.map((i) => i.id));
+        const pending = prev.filter((i) => !loadedIds.has(i.id));
+        const merged = [...pending, ...loadedOutbound];
+        rebuildItemIndexes(merged);
+        return merged;
+      });
+      setIncomingItems((prev) => {
+        if (prev.length === 0) {
+          rebuildIncomingIndexes(loadedIncoming);
+          return loadedIncoming;
+        }
+        const loadedIds = new Set(loadedIncoming.map((i) => i.id));
+        const pending = prev.filter((i) => !loadedIds.has(i.id));
+        const merged = [...pending, ...loadedIncoming];
+        rebuildIncomingIndexes(merged);
+        return merged;
+      });
+      setIsHydrating(false);
+      void connectAndSyncSupabase();
+    });
     return () => {
       cancelled = true;
       if (realtimeUnsubRef.current) {
@@ -370,7 +438,7 @@ export default function App() {
         realtimeUnsubRef.current = null;
       }
     };
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -378,14 +446,20 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  useEffect(() => saveHubs(hubs), [hubs]);
-  useEffect(() => saveActiveHubCode(activeHubCode), [activeHubCode]);
-  useEffect(() => saveBatchLabel(batchLabel), [batchLabel]);
-  useEffect(() => saveIncomingBatchLabel(incomingBatchLabel), [incomingBatchLabel]);
-  useEffect(() => saveSoundEnabled(soundEnabled), [soundEnabled]);
-  useEffect(() => saveAllowDuplicate(allowDuplicate), [allowDuplicate]);
-  useEffect(() => saveIncomingAllowDuplicate(incomingAllowDuplicate), [incomingAllowDuplicate]);
-  useEffect(() => saveStrictHubMatch(strictHubMatch), [strictHubMatch]);
+  useEffect(() => saveHubs(userId, hubs), [userId, hubs]);
+  useEffect(() => saveActiveHubCode(userId, activeHubCode), [userId, activeHubCode]);
+  useEffect(() => saveBatchLabel(userId, batchLabel), [userId, batchLabel]);
+  useEffect(
+    () => saveIncomingBatchLabel(userId, incomingBatchLabel),
+    [userId, incomingBatchLabel]
+  );
+  useEffect(() => saveSoundEnabled(userId, soundEnabled), [userId, soundEnabled]);
+  useEffect(() => saveAllowDuplicate(userId, allowDuplicate), [userId, allowDuplicate]);
+  useEffect(
+    () => saveIncomingAllowDuplicate(userId, incomingAllowDuplicate),
+    [userId, incomingAllowDuplicate]
+  );
+  useEffect(() => saveStrictHubMatch(userId, strictHubMatch), [userId, strictHubMatch]);
 
   const activeHub = useMemo(
     () => hubs.find((h) => h.code === activeHubCode) ?? hubs[0],
@@ -490,8 +564,8 @@ export default function App() {
 
     bagHubMapRef.current.set(bagNumber.toUpperCase(), activeHubCode);
     setItems((prev) => [newItem, ...prev]);
-    void dbPutItems([newItem]);
-    void syncUpsertOutbound([newItem]);
+    void dbPutItems(userId, [newItem]);
+    void syncUpsertOutbound(userId, [newItem]);
 
     if (matchRes.matchStatus === 'mismatch') {
       playDuplicateWarningTone(soundEnabled);
@@ -570,8 +644,8 @@ export default function App() {
         bagHubMapRef.current.set(added.bagNumber.toUpperCase(), activeHubCode);
       }
       setItems((prev) => [...toAdd.reverse(), ...prev]);
-      void dbPutItems(toAdd);
-      void syncUpsertOutbound(toAdd);
+      void dbPutItems(userId, toAdd);
+      void syncUpsertOutbound(userId, toAdd);
       if (mismatchCount > 0) playDuplicateWarningTone(soundEnabled);
       else playScanSuccessTone(soundEnabled);
     } else {
@@ -602,8 +676,8 @@ export default function App() {
         return updatedItem;
       });
       if (updatedItem) {
-        void dbPutItems([updatedItem]);
-        void syncUpsertOutbound([updatedItem]);
+        void dbPutItems(userId, [updatedItem]);
+        void syncUpsertOutbound(userId, [updatedItem]);
       }
       return next;
     });
@@ -637,8 +711,8 @@ export default function App() {
     };
     bagHubMapRef.current.set(upper, data.hubCode);
     setItems((prev) => [newItem, ...prev]);
-    void dbPutItems([newItem]);
-    void syncUpsertOutbound([newItem]);
+    void dbPutItems(userId, [newItem]);
+    void syncUpsertOutbound(userId, [newItem]);
     showToast(`Bagging ditambahkan ke ${data.hubCode}.`);
     return { ok: true, message: 'OK' };
   };
@@ -671,8 +745,8 @@ export default function App() {
       });
       rebuildItemIndexes(next);
       if (updatedItem) {
-        void dbPutItems([updatedItem]);
-        void syncUpsertOutbound([updatedItem]);
+        void dbPutItems(userId, [updatedItem]);
+        void syncUpsertOutbound(userId, [updatedItem]);
       }
       return next;
     });
@@ -686,8 +760,8 @@ export default function App() {
       rebuildItemIndexes(next);
       return next;
     });
-    void dbDeleteItems(ids);
-    void syncDeleteOutbound(ids);
+    void dbDeleteItems(userId, ids);
+    void syncDeleteOutbound(userId, ids);
     showToast(`${ids.length} data dihapus.`);
   };
 
@@ -702,8 +776,8 @@ export default function App() {
       setItems([]);
       bagHubMapRef.current.clear();
       maxSortOrderRef.current = 0;
-      void dbClearAllItems();
-      void syncClearOutbound('ALL');
+      void dbClearAllItems(userId);
+      void syncClearOutbound(userId, 'ALL');
       showToast('Semua data dikosongkan.');
     } else {
       setItems((prev) => {
@@ -714,10 +788,10 @@ export default function App() {
           else kept.push(item);
         }
         rebuildItemIndexes(kept);
-        if (removedIds.length > 0) void dbDeleteItems(removedIds);
+        if (removedIds.length > 0) void dbDeleteItems(userId, removedIds);
         return kept;
       });
-      void syncClearOutbound(hubCode);
+      void syncClearOutbound(userId, hubCode);
       showToast(`Data Hub ${hubCode} dikosongkan.`);
     }
   };
@@ -757,8 +831,8 @@ export default function App() {
         return item;
       });
       if (changed.length > 0) {
-        void dbPutItems(changed);
-        void syncUpsertOutbound(changed);
+        void dbPutItems(userId, changed);
+        void syncUpsertOutbound(userId, changed);
       }
       return next;
     });
@@ -776,8 +850,8 @@ export default function App() {
         return updated;
       });
       if (changed.length > 0) {
-        void dbPutItems(changed);
-        void syncUpsertOutbound(changed);
+        void dbPutItems(userId, changed);
+        void syncUpsertOutbound(userId, changed);
       }
       return next;
     });
@@ -802,7 +876,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     setHubs((prev) => [...prev, newHub]);
-    void syncUpsertHubs([newHub]);
+    void syncUpsertHubs(userId, [newHub]);
     showToast(`Hub ${code} ditambahkan.`);
     return { ok: true, message: 'OK' };
   };
@@ -829,7 +903,7 @@ export default function App() {
       pinned: updates.pinned,
     };
     setHubs((prev) => prev.map((h) => (h.id === id ? updatedHub : h)));
-    void syncUpsertHubs([updatedHub]);
+    void syncUpsertHubs(userId, [updatedHub]);
     if (oldCode !== updates.code) {
       setItems((prev) => {
         const changed: OutboundBagItem[] = [];
@@ -841,8 +915,8 @@ export default function App() {
         });
         rebuildItemIndexes(next);
         if (changed.length > 0) {
-          void dbPutItems(changed);
-          void syncUpsertOutbound(changed);
+          void dbPutItems(userId, changed);
+          void syncUpsertOutbound(userId, changed);
         }
         return next;
       });
@@ -869,7 +943,7 @@ export default function App() {
       return;
     }
     setHubs((prev) => prev.filter((h) => h.id !== id));
-    void syncDeleteHubs([id]);
+    void syncDeleteHubs(userId, [id]);
     if (activeHubCode === target.code) {
       const nextHub = hubs.find((h) => h.id !== id);
       if (nextHub) setActiveHubCode(nextHub.code);
@@ -882,7 +956,7 @@ export default function App() {
     if (!target) return;
     const updated = { ...target, pinned: !target.pinned };
     setHubs((prev) => prev.map((h) => (h.id === id ? updated : h)));
-    void syncUpsertHubs([updated]);
+    void syncUpsertHubs(userId, [updated]);
   };
 
   const handleMoveHubOrder = (id: string, direction: 'up' | 'down') => {
@@ -894,7 +968,7 @@ export default function App() {
     [ordered[idx], ordered[swapIdx]] = [ordered[swapIdx], ordered[idx]];
     const next = ordered.map((h, i) => ({ ...h, sortOrder: i + 1 }));
     setHubs(next);
-    void syncUpsertHubs(next);
+    void syncUpsertHubs(userId, next);
   };
 
   const handleApplyHubClickOrder = (orderedIds: string[]) => {
@@ -902,7 +976,7 @@ export default function App() {
     orderedIds.forEach((id, i) => rank.set(id, i + 1));
     const next = hubs.map((h) => (rank.has(h.id) ? { ...h, sortOrder: rank.get(h.id)! } : h));
     setHubs(next);
-    void syncUpsertHubs(next);
+    void syncUpsertHubs(userId, next);
     showToast('Urutan Hub disimpan.');
   };
 
@@ -917,15 +991,15 @@ export default function App() {
     });
     const next = sorted.map((h, i) => ({ ...h, sortOrder: i + 1 }));
     setHubs(next);
-    void syncUpsertHubs(next);
+    void syncUpsertHubs(userId, next);
     showToast('Daftar Hub diurutkan.');
   };
 
   const handleResetDefaultHubs = () => {
     if (!window.confirm('Kembalikan 53 Hub bawaan?')) return;
-    const defaults = createDefaultHubs();
+    const defaults = createDefaultHubs(userId);
     setHubs(defaults);
-    void syncReplaceHubs(defaults);
+    void syncReplaceHubs(userId, defaults);
     showToast('53 Hub bawaan dikembalikan.');
   };
 
@@ -1023,8 +1097,8 @@ export default function App() {
 
     incomingCodeSetRef.current.add(upper);
     setIncomingItems((prev) => [newItem, ...prev]);
-    void dbPutIncomingItems([newItem]);
-    void syncUpsertIncoming([newItem]);
+    void dbPutIncomingItems(userId, [newItem]);
+    void syncUpsertIncoming(userId, [newItem]);
     playScanSuccessTone(soundEnabled);
 
     return {
@@ -1079,8 +1153,8 @@ export default function App() {
         incomingCodeSetRef.current.add(added.code.toUpperCase());
       }
       setIncomingItems((prev) => [...toAdd.reverse(), ...prev]);
-      void dbPutIncomingItems(toAdd);
-      void syncUpsertIncoming(toAdd);
+      void dbPutIncomingItems(userId, toAdd);
+      void syncUpsertIncoming(userId, toAdd);
       playScanSuccessTone(soundEnabled);
     } else {
       playDuplicateWarningTone(soundEnabled);
@@ -1113,8 +1187,8 @@ export default function App() {
       });
       rebuildIncomingIndexes(next);
       if (updatedItem) {
-        void dbPutIncomingItems([updatedItem]);
-        void syncUpsertIncoming([updatedItem]);
+        void dbPutIncomingItems(userId, [updatedItem]);
+        void syncUpsertIncoming(userId, [updatedItem]);
       }
       return next;
     });
@@ -1128,8 +1202,8 @@ export default function App() {
       rebuildIncomingIndexes(next);
       return next;
     });
-    void dbDeleteIncomingItems(ids);
-    void syncDeleteIncoming(ids);
+    void dbDeleteIncomingItems(userId, ids);
+    void syncDeleteIncoming(userId, ids);
     showToast(`${ids.length} data incoming dihapus.`);
   };
 
@@ -1144,8 +1218,8 @@ export default function App() {
     setIncomingItems([]);
     incomingCodeSetRef.current.clear();
     incomingMaxOrderRef.current = 0;
-    void dbClearAllIncomingItems();
-    void syncClearIncoming();
+    void dbClearAllIncomingItems(userId);
+    void syncClearIncoming(userId);
     showToast('Semua data incoming dikosongkan.');
   };
 
@@ -1185,18 +1259,18 @@ export default function App() {
     <div className="min-h-screen bg-[#F6F8FB] text-slate-900 pb-24 sm:pb-10">
       {/* Clean Minimal Top Bar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/70">
-        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
               <QrCode className="w-4 h-4" />
             </div>
-            <span className="text-base font-extrabold tracking-tight text-slate-900">
+            <span className="text-base font-extrabold tracking-tight text-slate-900 hidden xs:inline sm:inline">
               NumBag
             </span>
             <button
               type="button"
               onClick={() => setSupabaseModalOpen(true)}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold border transition ${
+              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold border transition shrink-0 ${
                 syncStatus === 'realtime'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                   : syncStatus === 'schema_missing'
@@ -1226,7 +1300,7 @@ export default function App() {
             </button>
           </div>
 
-          <nav className="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+          <nav className="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
             {navItems.map((tab) => (
               <button
                 key={tab.id}
@@ -1249,20 +1323,44 @@ export default function App() {
             ))}
           </nav>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (activeTab === 'incoming') {
-                handleExportIncomingExcel(incomingItems);
-              } else {
-                setExportModalOpen(true);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition active:scale-[0.98]"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Unduh Excel</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span
+              className="hidden sm:inline-block max-w-[110px] truncate px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold"
+              title={user.email ?? userDisplay}
+            >
+              {userDisplay}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (activeTab === 'incoming') {
+                  handleExportIncomingExcel(incomingItems);
+                } else {
+                  setExportModalOpen(true);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition active:scale-[0.98]"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span className="hidden sm:inline">Unduh Excel</span>
+              <span className="sm:hidden">Excel</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm(`Keluar dari akun ${user.email ?? userDisplay}?`)) {
+                  void onLogout();
+                }
+              }}
+              className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
+              title={`Keluar (${user.email ?? userDisplay})`}
+              aria-label="Keluar"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -1491,7 +1589,7 @@ export default function App() {
       </main>
 
       {/* Clean Mobile Bottom Bar */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 py-1.5 flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 py-1.5 flex items-center justify-around">
         {navItems.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -1549,4 +1647,4 @@ export default function App() {
       )}
     </div>
   );
-}
+};
