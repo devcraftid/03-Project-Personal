@@ -34,6 +34,7 @@ import {
 import { evaluateBagHubMatch } from './utils/hubMatcher';
 import { playDuplicateWarningTone, playScanSuccessTone } from './utils/sound';
 import { exportToExcel } from './utils/excelExport';
+import { shareSortirToWhatsApp } from './utils/whatsappShare';
 import { HubPickerModal } from './components/HubPickerModal';
 import { OutboundHeaderBar } from './components/OutboundHeaderBar';
 import { QrScannerPanel, ScanFeedback } from './components/QrScannerPanel';
@@ -529,6 +530,15 @@ export default function App() {
     showToast(`Excel diunduh (${res.rowCount} bag).`);
   };
 
+  const handleSendWhatsApp = (targetItems: OutboundBagItem[], hubCode: string) => {
+    const res = shareSortirToWhatsApp({
+      items: targetItems,
+      hubs,
+      filterHub: hubCode,
+    });
+    showToast(res.message);
+  };
+
   const handleExportMultiHub = () => {
     exportToExcel({
       mode: 'multi-hub',
@@ -766,6 +776,7 @@ export default function App() {
             onMoveItemOrder={handleMoveItemOrder}
             onApplyClickOrder={handleApplyClickOrder}
             onExportFiltered={handleExportFiltered}
+            onSendWhatsApp={handleSendWhatsApp}
           />
         )}
 
