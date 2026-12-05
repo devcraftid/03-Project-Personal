@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { User } from '@supabase/supabase-js';
 import {
   AlertTriangle,
   ArrowRight,
@@ -13,11 +12,19 @@ import {
   MapPin,
   PackageCheck,
   QrCode,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { supabase } from './lib/supabaseClient';
-import { AppTab, HubItem, HubMatchStatus, IncomingItem, OutboundBagItem } from './types';
+import {
+  AppTab,
+  AppUser,
+  HubItem,
+  HubMatchStatus,
+  IncomingItem,
+  OutboundBagItem,
+} from './types';
 import { createDefaultHubs } from './data/defaultHubs';
+import { logoutSession, validateStoredSession } from './utils/auth';
 import {
   clearLegacyV1Data,
   generateId,
@@ -70,6 +77,7 @@ import { playDuplicateWarningTone, playScanSuccessTone } from './utils/sound';
 import { exportIncomingToExcel, exportToExcel } from './utils/excelExport';
 import { shareIncomingToWhatsApp, shareSortirToWhatsApp } from './utils/whatsappShare';
 import { AuthScreen } from './components/AuthScreen';
+import { AdminTab } from './components/AdminTab';
 import { HubPickerModal } from './components/HubPickerModal';
 import { OutboundHeaderBar } from './components/OutboundHeaderBar';
 import { QrScannerPanel, ScanFeedback } from './components/QrScannerPanel';
@@ -81,31 +89,32 @@ import { SupabaseSetupModal } from './components/SupabaseSetupModal';
 
 export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
 
   useEffect(() => {
     clearLegacyV1Data();
 
     let mounted = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setUser(data.session?.user ?? null);
-      setAuthLoading(false);
-    });
-
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      setAuthLoading(false);
-    });
+    void validateStoredSession()
+      .then((validUser) => {
+        if (!mounted) return;
+        setUser(validUser);
+        setAuthLoading(false);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setUser(null);
+        setAuthLoading(false);
+      });
 
     return () => {
       mounted = false;
-      authListener.subscription.unsubscribe();
     };
   }, []);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await logoutSession();
+    setUser(null);
   };
 
   if (authLoading) {
@@ -118,23 +127,20 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthScreen />;
+    return <AuthScreen onAuthenticated={(u) => setUser(u)} />;
   }
 
   return <NumBagWorkspace key={user.id} user={user} onLogout={handleLogout} />;
 }
 
 interface NumBagWorkspaceProps {
-  user: User;
+  user: AppUser;
   onLogout: () => Promise<void>;
 }
 
 const NumBagWorkspace: React.FC<NumBagWorkspaceProps> = ({ user, onLogout }) => {
   const userId = user.id;
-  const userDisplay =
-    (user.user_metadata?.full_name as string | undefined)?.trim() ||
-    user.email?.split('@')[0] ||
-    'Akun';
+  const userDisplay = user.display_name?.trim() || user.username;
 
   const [activeTab, setActiveTab] = useState<AppTab>('scan');
   const [hubs, setHubs] = useState<HubItem[]>(() => loadHubs(userId));
@@ -1253,6 +1259,9 @@ const NumBagWorkspace: React.FC<NumBagWorkspaceProps> = ({ user, onLogout }) => 
       icon: <MapPin className="w-4 h-4" />,
       badge: hubs.length,
     },
+    ...(user.role === 'admin'
+      ? [{ id: 'admin' as AppTab, label: 'Admin', icon: <ShieldCheck className="w-4 h-4" /> }]
+      : []),
   ];
 
   return (
@@ -1325,8 +1334,8 @@ const NumBagWorkspace: React.FC<NumBagWorkspaceProps> = ({ user, onLogout }) => 
 
           <div className="flex items-center gap-1.5 shrink-0">
             <span
-              className="hidden sm:inline-block max-w-[110px] truncate px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold"
-              title={user.email ?? userDisplay}
+              className="hidden sm:inline-block max-w-[120px] truncate px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold"
+              title={`${user.username} (${user.role})`}
             >
               {userDisplay}
             </span>
@@ -1350,12 +1359,12 @@ const NumBagWorkspace: React.FC<NumBagWorkspaceProps> = ({ user, onLogout }) => 
             <button
               type="button"
               onClick={() => {
-                if (window.confirm(`Keluar dari akun ${user.email ?? userDisplay}?`)) {
+                if (window.confirm(`Keluar dari akun ${user.username}?`)) {
                   void onLogout();
                 }
               }}
               className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
-              title={`Keluar (${user.email ?? userDisplay})`}
+              title={`Keluar (${user.username})`}
               aria-label="Keluar"
             >
               <LogOut className="w-4 h-4" />
@@ -1586,10 +1595,14 @@ const NumBagWorkspace: React.FC<NumBagWorkspaceProps> = ({ user, onLogout }) => 
             }}
           />
         )}
+
+        {activeTab === 'admin' && user.role === 'admin' && (
+          <AdminTab currentUserId={userId} onNotify={showToast} />
+        )}
       </main>
 
       {/* Clean Mobile Bottom Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 py-1.5 flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-1.5 py-1.5 flex items-center justify-around">
         {navItems.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -1597,14 +1610,16 @@ const NumBagWorkspace: React.FC<NumBagWorkspaceProps> = ({ user, onLogout }) => 
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl transition ${
+              className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-xl transition ${
                 isActive ? 'text-sky-600' : 'text-slate-400'
               }`}
             >
               {tab.icon}
-              <span className="text-[11px] font-semibold">{tab.label}</span>
+              <span className="text-[10px] font-semibold truncate max-w-full">
+                {tab.label}
+              </span>
               {tab.badge !== undefined && tab.badge > 0 && (
-                <span className="absolute top-1 right-1 px-1.5 rounded-full bg-sky-600 text-white text-[9px] font-bold leading-tight">
+                <span className="absolute top-0.5 right-1.5 px-1 rounded-full bg-sky-600 text-white text-[9px] font-bold leading-tight">
                   {tab.badge > 999 ? `${Math.floor(tab.badge / 1000)}rb+` : tab.badge}
                 </span>
               )}

@@ -32,6 +32,70 @@ export interface IncomingItem {
   source: 'camera' | 'manual';
 }
 
+export type UserRole = 'admin' | 'user';
+
+export interface AppUser {
+  id: string;
+  username: string;
+  display_name: string;
+  role: UserRole;
+}
+
+export interface AdminUserSummary {
+  id: string;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  is_active: boolean;
+  created_by_token: string | null;
+  created_at: string;
+  last_login_at: string | null;
+  outbound_count: number;
+  outbound_mismatch_count: number;
+  incoming_count: number;
+  hub_count: number;
+}
+
+export interface AdminTokenItem {
+  id: string;
+  token: string;
+  label: string;
+  role: UserRole;
+  assigned_username: string | null;
+  max_uses: number;
+  used_count: number;
+  is_active: boolean;
+  expires_at: string | null;
+  created_at: string;
+}
+
+export interface AdminRecentOutbound {
+  id: string;
+  user_id: string;
+  username: string;
+  display_name: string;
+  bag_number: string;
+  hub_code: string;
+  detected_hub_code: string | null;
+  match_status: HubMatchStatus;
+  batch_label: string;
+  note: string;
+  scanned_at: string;
+  source: 'camera' | 'manual';
+}
+
+export interface AdminRecentIncoming {
+  id: string;
+  user_id: string;
+  username: string;
+  display_name: string;
+  code: string;
+  batch_label: string;
+  note: string;
+  scanned_at: string;
+  source: 'camera' | 'manual';
+}
+
 export type SortField =
   | 'sortOrder'
   | 'bagNumber'
@@ -40,4 +104,4 @@ export type SortField =
   | 'scannedAt';
 export type SortDirection = 'asc' | 'desc';
 
-export type AppTab = 'scan' | 'incoming' | 'sortir' | 'hubs';
+export type AppTab = 'scan' | 'incoming' | 'sortir' | 'hubs' | 'admin';

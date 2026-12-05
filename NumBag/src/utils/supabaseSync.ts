@@ -396,3 +396,37 @@ export function subscribeNumBagRealtime(
     void supabase.removeChannel(channel);
   };
 }
+
+export function subscribeAdminMonitoringRealtime(onChange: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const trigger = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      onChange();
+    }, 350);
+  };
+
+  const channel: RealtimeChannel = supabase
+    .channel('numbag-admin-monitoring')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: TABLES.outbound },
+      trigger
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: TABLES.incoming },
+      trigger
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: TABLES.hubs },
+      trigger
+    )
+    .subscribe();
+
+  return () => {
+    if (timer) clearTimeout(timer);
+    void supabase.removeChannel(channel);
+  };
+}
