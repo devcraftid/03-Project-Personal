@@ -1,6 +1,9 @@
 {
   "java.import.gradle.enabled": false,
-  "java.configuration.updateBuildConfiguration": "automatic",
+  "java.jdt.ls.androidSupport.enabled": false,
+  "java.autobuild.enabled": false,
+  "java.configuration.updateBuildConfiguration": "disabled",
+  "java.import.generatesMetadataFilesAtProjectRoot": false,
   "java.import.exclusions": [
     "**/node_modules/**",
     "**/apps/web/android/**",
