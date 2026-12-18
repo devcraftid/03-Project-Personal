@@ -1,0 +1,229 @@
+import type {
+  AcademicAttachment,
+  CourseEntity,
+  CourseScheduleEntity,
+  CourseScoreComponents,
+  CourseScoreWeights,
+  ThesisChapterItem,
+} from '@mylife/shared';
+import { newId } from './utils';
+
+export const DAY_NAMES: Record<number, string> = {
+  1: 'Senin',
+  2: 'Selasa',
+  3: 'Rabu',
+  4: 'Kamis',
+  5: 'Jumat',
+  6: 'Sabtu',
+  7: 'Minggu',
+};
+
+export const AGENDA_CATEGORY_LABELS: Record<string, string> = {
+  awal_semester: 'Awal Semester',
+  akhir_semester: 'Akhir Semester',
+  krs: 'Pengisian KRS',
+  ukt: 'Batas Pembayaran UKT',
+  uts: 'UTS',
+  uas: 'UAS',
+  libur: 'Libur Akademik',
+  nilai: 'Pengumuman Nilai',
+  sempro: 'Seminar Proposal',
+  sidang: 'Sidang Skripsi',
+  yudisium: 'Yudisium',
+  wisuda: 'Wisuda',
+  lainnya: 'Lainnya',
+};
+
+export const EXAM_TYPE_LABELS: Record<string, string> = {
+  kuis: 'Kuis',
+  uts: 'Ujian Tengah Semester (UTS)',
+  uas: 'Ujian Akhir Semester (UAS)',
+  susulan: 'Ujian Susulan',
+  praktikum: 'Ujian Praktikum',
+  kompetensi: 'Ujian Kompetensi',
+};
+
+export const ASSIGNMENT_STATUS_LABELS: Record<string, string> = {
+  belum_dikerjakan: 'Belum dikerjakan',
+  sedang_dikerjakan: 'Sedang dikerjakan',
+  menunggu_pengumpulan: 'Menunggu pengumpulan',
+  sudah_dikumpulkan: 'Sudah dikumpulkan',
+  perlu_revisi: 'Perlu revisi',
+  selesai: 'Selesai',
+};
+
+export function createDefaultThesisChapters(): ThesisChapterItem[] {
+  return [
+    { chapterNo: 1, title: 'Bab 1 – Pendahuluan', status: 'belum', progress: 0, deadline: null, advisorNotes: '', revisionChecklist: [], files: [], submissionHistory: [] },
+    { chapterNo: 2, title: 'Bab 2 – Tinjauan Pustaka', status: 'belum', progress: 0, deadline: null, advisorNotes: '', revisionChecklist: [], files: [], submissionHistory: [] },
+    { chapterNo: 3, title: 'Bab 3 – Metodologi Penelitian', status: 'belum', progress: 0, deadline: null, advisorNotes: '', revisionChecklist: [], files: [], submissionHistory: [] },
+    { chapterNo: 4, title: 'Bab 4 – Hasil dan Pembahasan', status: 'belum', progress: 0, deadline: null, advisorNotes: '', revisionChecklist: [], files: [], submissionHistory: [] },
+    { chapterNo: 5, title: 'Bab 5 – Kesimpulan dan Saran', status: 'belum', progress: 0, deadline: null, advisorNotes: '', revisionChecklist: [], files: [], submissionHistory: [] },
+  ];
+}
+
+export function computeWeightedScore(scores: CourseScoreComponents, weights: CourseScoreWeights): number {
+  const totalWeight =
+    weights.task + weights.quiz + weights.practicum + weights.uts + weights.uas + weights.attendance;
+  if (totalWeight <= 0) return 0;
+  const weighted =
+    scores.task * weights.task +
+    scores.quiz * weights.quiz +
+    scores.practicum * weights.practicum +
+    scores.uts * weights.uts +
+    scores.uas * weights.uas +
+    scores.attendance * weights.attendance;
+  return Number((weighted / totalWeight).toFixed(2));
+}
+
+export function scoreToLetterAndPoint(score: number): { letter: string; point: number; passed: boolean } {
+  if (score >= 85) return { letter: 'A', point: 4.0, passed: true };
+  if (score >= 80) return { letter: 'A-', point: 3.7, passed: true };
+  if (score >= 75) return { letter: 'B+', point: 3.3, passed: true };
+  if (score >= 70) return { letter: 'B', point: 3.0, passed: true };
+  if (score >= 65) return { letter: 'B-', point: 2.7, passed: true };
+  if (score >= 60) return { letter: 'C+', point: 2.3, passed: true };
+  if (score >= 55) return { letter: 'C', point: 2.0, passed: true };
+  if (score >= 45) return { letter: 'D', point: 1.0, passed: false };
+  return { letter: 'E', point: 0.0, passed: false };
+}
+
+export function letterToGradePoint(letter: string): { point: number; passed: boolean } {
+  const norm = letter.trim().toUpperCase();
+  const map: Record<string, number> = {
+    A: 4.0,
+    'A-': 3.7,
+    'B+': 3.3,
+    B: 3.0,
+    'B-': 2.7,
+    'C+': 2.3,
+    C: 2.0,
+    D: 1.0,
+    E: 0.0,
+  };
+  const point = map[norm] ?? 0;
+  return { point, passed: norm !== 'D' && norm !== 'E' && point >= 2.0 };
+}
+
+export function computeCourseStats(courses: CourseEntity[], targetTotalCredits = 144) {
+  const graded = courses.filter((c) => c.status === 'lulus' || c.status === 'tidak_lulus' || c.finalScore > 0);
+  const totalTakenCredits = courses.reduce((s, c) => s + (c.credits || 0), 0);
+  const passedCourses = graded.filter((c) => c.isPassed || c.status === 'lulus');
+  const failedCourses = graded.filter((c) => !c.isPassed && c.status !== 'aktif' && c.status !== 'rencana');
+  const passedCredits = passedCourses.reduce((s, c) => s + (c.credits || 0), 0);
+  const failedCredits = failedCourses.reduce((s, c) => s + (c.credits || 0), 0);
+
+  let weightedSum = 0;
+  let gradedCredits = 0;
+  for (const c of graded) {
+    weightedSum += (c.gradePoint || 0) * (c.credits || 0);
+    gradedCredits += c.credits || 0;
+  }
+  const ipk = gradedCredits > 0 ? Number((weightedSum / gradedCredits).toFixed(2)) : 0;
+
+  const bySemester = new Map<number, { semester: number; credits: number; weighted: number; ips: number; count: number }>();
+  for (const c of courses) {
+    const entry = bySemester.get(c.semester) || { semester: c.semester, credits: 0, weighted: 0, ips: 0, count: 0 };
+    entry.count += 1;
+    if (c.status === 'lulus' || c.status === 'tidak_lulus' || c.finalScore > 0) {
+      entry.credits += c.credits || 0;
+      entry.weighted += (c.gradePoint || 0) * (c.credits || 0);
+    }
+    bySemester.set(c.semester, entry);
+  }
+  const semesterStats = [...bySemester.values()]
+    .sort((a, b) => a.semester - b.semester)
+    .map((s) => ({
+      ...s,
+      ips: s.credits > 0 ? Number((s.weighted / s.credits).toFixed(2)) : 0,
+    }));
+
+  const latestIps = semesterStats.length > 0 ? semesterStats[semesterStats.length - 1].ips : 0;
+  const progressPct = targetTotalCredits > 0 ? Math.min(100, Math.round((passedCredits / targetTotalCredits) * 100)) : 0;
+
+  return {
+    totalTakenCredits,
+    passedCredits,
+    failedCredits,
+    gradedCredits,
+    ipk,
+    latestIps,
+    progressPct,
+    passedCourses,
+    failedCourses,
+    semesterStats,
+  };
+}
+
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map((n) => Number(n) || 0);
+  return h * 60 + m;
+}
+
+export function detectScheduleConflicts(schedules: CourseScheduleEntity[]): Set<string> {
+  const conflicts = new Set<string>();
+  for (let i = 0; i < schedules.length; i++) {
+    for (let j = i + 1; j < schedules.length; j++) {
+      const a = schedules[i];
+      const b = schedules[j];
+      if (a.dayOfWeek !== b.dayOfWeek) continue;
+      if (a.scheduleType === 'pengganti' && b.scheduleType === 'pengganti' && a.substituteDate !== b.substituteDate) continue;
+      const aStart = toMinutes(a.startTime);
+      const aEnd = toMinutes(a.endTime);
+      const bStart = toMinutes(b.startTime);
+      const bEnd = toMinutes(b.endTime);
+      if (aStart < bEnd && bStart < aEnd) {
+        conflicts.add(a.id);
+        conflicts.add(b.id);
+      }
+    }
+  }
+  return conflicts;
+}
+
+export async function readAttachmentFromFile(file: File, maxBytes = 2.5 * 1024 * 1024): Promise<AcademicAttachment> {
+  if (file.size > maxBytes) {
+    throw new Error(`Ukuran file "${file.name}" melebihi batas ${(maxBytes / (1024 * 1024)).toFixed(1)} MB.`);
+  }
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error(`Gagal membaca file "${file.name}"`));
+    reader.readAsDataURL(file);
+  });
+  return {
+    id: newId(),
+    name: file.name,
+    url: null,
+    mimeType: file.type || 'application/octet-stream',
+    fileSize: file.size,
+    dataUrl,
+    uploadedAt: new Date().toISOString(),
+  };
+}
+
+export function downloadAttachment(att: AcademicAttachment) {
+  if (att.url) {
+    window.open(att.url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  if (!att.dataUrl) return;
+  const a = document.createElement('a');
+  a.href = att.dataUrl;
+  a.download = att.name || 'lampiran';
+  a.click();
+}
+
+export function nextOccurrenceForDayOfWeek(dayOfWeek: number, timeHHmm: string): Date {
+  const now = new Date();
+  const targetJsDay = dayOfWeek % 7; // 1(Sen)..6(Sab), 7->0(Min)
+  const diff = (targetJsDay - now.getDay() + 7) % 7;
+  const d = new Date(now);
+  d.setDate(now.getDate() + diff);
+  const [h, m] = timeHHmm.split(':').map((n) => Number(n) || 0);
+  d.setHours(h, m, 0, 0);
+  if (d.getTime() < now.getTime() - 3600 * 1000) {
+    d.setDate(d.getDate() + 7);
+  }
+  return d;
+}

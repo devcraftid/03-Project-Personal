@@ -46,6 +46,17 @@ export function useArchivedEntities() {
         'documents',
         'waitingItems',
         'followUps',
+        'courses',
+        'courseSchedules',
+        'academicAssignments',
+        'academicExams',
+        'academicAgendas',
+        'academicEnrollments',
+        'academicAdvisings',
+        'thesisRecords',
+        'scholarshipsAchievements',
+        'academicMaterials',
+        'academicAdminRecords',
       ];
       const items: Array<{
         entityType: SyncableEntityType;

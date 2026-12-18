@@ -1,6 +1,6 @@
 import type { ThemeMode } from '@mylife/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, BellRing, RefreshCw, Save, Shield, Volume2 } from 'lucide-react';
+import { AlertTriangle, BellRing, Music, Play, RefreshCw, Save, Shield, Trash2, Upload, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,10 +12,15 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { db } from '@/db/dexie';
 import { authApi, setStoredAuth } from '@/lib/api';
 import {
+  getCustomSound,
+  getSoundPreset,
   isSoundEnabled,
+  type NotificationSoundPreset,
   playNotificationSound,
   requestMobileNotificationPermission,
+  setCustomSound,
   setSoundEnabled,
+  setSoundPreset,
   showMobileNotification,
 } from '@/lib/notifications';
 import { formatDateTime } from '@/lib/utils';
@@ -32,6 +37,19 @@ export function SettingsPage() {
   const [soundOn, setSoundOn] = useState<boolean>(() =>
     user?.settings?.soundEnabled !== undefined ? user.settings.soundEnabled : isSoundEnabled(),
   );
+  const [soundPreset, setSoundPresetState] = useState<NotificationSoundPreset>(() =>
+    (user?.settings?.soundPreset as NotificationSoundPreset | undefined) || getSoundPreset(),
+  );
+  const [customSoundName, setCustomSoundName] = useState<string | null>(
+    () => user?.settings?.customSoundName ?? getCustomSound().name,
+  );
+  const [customSoundData, setCustomSoundData] = useState<string | null>(
+    () => user?.settings?.customSoundData ?? getCustomSound().dataUrl,
+  );
+  const [leadMinutes, setLeadMinutes] = useState<number>(
+    () => user?.settings?.defaultReminderMinutes ?? 15,
+  );
+  const [soundMsg, setSoundMsg] = useState<string | null>(null);
   const [notifStatus, setNotifStatus] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   );
@@ -55,10 +73,52 @@ export function SettingsPage() {
       [],
     ) ?? [];
 
+  const handleSoundUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setSoundMsg('Ukuran file suara maksimal 2 MB agar dapat disinkronkan secara cepat.');
+      return;
+    }
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Gagal membaca file audio'));
+        reader.readAsDataURL(file);
+      });
+      setCustomSoundName(file.name);
+      setCustomSoundData(dataUrl);
+      setCustomSound(file.name, dataUrl);
+      setSoundPresetState('custom');
+      setSoundPreset('custom');
+      setSoundOn(true);
+      setSoundEnabled(true);
+      setSoundMsg(`Suara "${file.name}" berhasil diunggah & diaktifkan. Klik Simpan Preferensi untuk sinkron ke akun.`);
+      void playNotificationSound('custom');
+    } catch (err) {
+      setSoundMsg(err instanceof Error ? err.message : 'Gagal mengunggah file suara');
+    }
+  };
+
+  const removeCustomSound = () => {
+    setCustomSoundName(null);
+    setCustomSoundData(null);
+    setCustomSound(null, null);
+    if (soundPreset === 'custom') {
+      setSoundPresetState('default');
+      setSoundPreset('default');
+    }
+    setSoundMsg('Suara notifikasi kustom dihapus.');
+  };
+
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
     setSoundEnabled(soundOn);
+    setSoundPreset(soundPreset);
+    setCustomSound(customSoundName, customSoundData);
     await updateProfile({
       name,
       currency,
@@ -67,6 +127,10 @@ export function SettingsPage() {
       settings: {
         ...(user?.settings ?? {}),
         soundEnabled: soundOn,
+        soundPreset,
+        customSoundName: customSoundName ?? null,
+        customSoundData: customSoundData ?? null,
+        defaultReminderMinutes: Number(leadMinutes) || 15,
       },
     });
     setMsg('Preferensi profil & suara notifikasi tersimpan.');
@@ -152,11 +216,77 @@ export function SettingsPage() {
                       const next = e.target.checked;
                       setSoundOn(next);
                       setSoundEnabled(next);
-                      if (next) void playNotificationSound();
+                      if (next) void playNotificationSound(soundPreset);
                     }}
                   />
-                  Putar suara chime saat pengingat muncul
+                  Aktifkan suara notifikasi saat pengingat muncul
                 </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Nada Suara Notifikasi</Label>
+                    <Select
+                      value={soundPreset}
+                      onChange={(e) => {
+                        const next = e.target.value as NotificationSoundPreset;
+                        setSoundPresetState(next);
+                        setSoundPreset(next);
+                        if (soundOn) void playNotificationSound(next);
+                      }}
+                    >
+                      <option value="default">Default (Nada Lonceng Lembut)</option>
+                      <option value="chime">Chime Akademik</option>
+                      <option value="bell">Bel Pengingat Kampus</option>
+                      <option value="custom" disabled={!customSoundData}>
+                        {customSoundName ? `Kustom: ${customSoundName}` : 'Suara Upload Sendiri (Belum ada)'}
+                      </option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Peringatan Sebelum Jadwal (menit)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={1440}
+                      value={leadMinutes}
+                      onChange={(e) => setLeadMinutes(Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-dashed p-2.5 space-y-2 bg-muted/30">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-1.5 font-medium truncate">
+                      <Music className="h-3.5 w-3.5 text-primary shrink-0" />
+                      {customSoundName ? `File terpasang: ${customSoundName}` : 'Upload suara notifikasi sendiri (.mp3/.wav/.ogg)'}
+                    </span>
+                    {customSoundData && (
+                      <button
+                        type="button"
+                        onClick={removeCustomSound}
+                        className="text-destructive hover:underline inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Trash2 className="h-3 w-3" /> Hapus
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-input bg-background px-3 py-1.5 text-xs font-medium cursor-pointer hover:bg-accent">
+                      <Upload className="h-3.5 w-3.5" /> Pilih File Audio (Maks 2 MB)
+                      <input type="file" accept="audio/*" className="hidden" onChange={handleSoundUpload} />
+                    </label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void playNotificationSound(soundPreset)}
+                    >
+                      <Play className="h-3.5 w-3.5" /> Putar Suara
+                    </Button>
+                  </div>
+                  {soundMsg && <p className="text-[11px] text-primary">{soundMsg}</p>}
+                </div>
+
                 <div className="flex flex-wrap gap-2">
                   {notifStatus !== 'granted' && notifStatus !== 'unsupported' && (
                     <Button

@@ -22,6 +22,17 @@ const MODULE_MAP: { type: SyncableEntityType; label: string; route: string }[] =
   { type: 'documents', label: 'Dokumen', route: '/documents' },
   { type: 'waitingItems', label: 'Daftar Tunggu', route: '/waiting' },
   { type: 'followUps', label: 'Tindak Lanjut', route: '/follow-ups' },
+  { type: 'courses', label: 'Mata Kuliah', route: '/academic/courses' },
+  { type: 'courseSchedules', label: 'Jadwal Kuliah', route: '/academic/schedule' },
+  { type: 'academicAssignments', label: 'Tugas Kuliah', route: '/academic/assignments' },
+  { type: 'academicExams', label: 'Ujian & Kuis', route: '/academic/exams' },
+  { type: 'academicAgendas', label: 'Kalender Akademik', route: '/academic/schedule' },
+  { type: 'academicEnrollments', label: 'KRS & KHS', route: '/academic/krs-khs' },
+  { type: 'academicAdvisings', label: 'Bimbingan Akademik', route: '/academic/advising' },
+  { type: 'thesisRecords', label: 'Skripsi / Tugas Akhir', route: '/academic/thesis' },
+  { type: 'scholarshipsAchievements', label: 'Beasiswa & Prestasi', route: '/academic/scholarships' },
+  { type: 'academicMaterials', label: 'Materi & Referensi', route: '/academic/materials' },
+  { type: 'academicAdminRecords', label: 'Administrasi & Kelulusan', route: '/academic/administration' },
 ];
 
 export function SearchPage() {
@@ -46,8 +57,12 @@ export function SearchPage() {
             type: m.type,
             label: m.label,
             route: r.isArchived ? '/archive' : m.route,
-            title: String(r.title || r.name || r.category || 'Item'),
-            body: String(r.description || r.content || r.notes || r.waitingFor || r.contactName || ''),
+            title: String(
+              r.title || r.name || r.fullName || r.courseName || r.topic || r.category || `Semester ${r.semester || ''}` || 'Item',
+            ),
+            body: String(
+              r.courseName || r.description || r.content || r.notes || r.studyNotes || r.waitingFor || r.contactName || '',
+            ),
             updatedAt: r.updatedAt,
             isArchived: Boolean(r.isArchived),
           });

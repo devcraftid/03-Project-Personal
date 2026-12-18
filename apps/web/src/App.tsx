@@ -21,6 +21,19 @@ import { SearchPage } from '@/pages/SearchPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { TasksPage } from '@/pages/TasksPage';
 import { WaitingPage } from '@/pages/WaitingPage';
+import { AcademicAdvisingPage } from '@/pages/academic/AcademicAdvisingPage';
+import { AcademicAssignmentsPage } from '@/pages/academic/AcademicAssignmentsPage';
+import { AcademicDashboardPage } from '@/pages/academic/AcademicDashboardPage';
+import { AcademicExamsPage } from '@/pages/academic/AcademicExamsPage';
+import { AcademicMaterialsPage } from '@/pages/academic/AcademicMaterialsPage';
+import { AcademicSchedulePage } from '@/pages/academic/AcademicSchedulePage';
+import { AdministrationGraduationPage } from '@/pages/academic/AdministrationGraduationPage';
+import { CoursesPage } from '@/pages/academic/CoursesPage';
+import { GradesGpaPage } from '@/pages/academic/GradesGpaPage';
+import { KrsKhsPage } from '@/pages/academic/KrsKhsPage';
+import { ScholarshipsAchievementsPage } from '@/pages/academic/ScholarshipsAchievementsPage';
+import { StudentProfilePage } from '@/pages/academic/StudentProfilePage';
+import { ThesisPage } from '@/pages/academic/ThesisPage';
 
 function AppRoutes() {
   const { user, loading } = useAuth();
@@ -58,6 +71,19 @@ function AppRoutes() {
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="/backup" element={<BackupPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/academic" element={<AcademicDashboardPage />} />
+          <Route path="/academic/profile" element={<StudentProfilePage />} />
+          <Route path="/academic/courses" element={<CoursesPage />} />
+          <Route path="/academic/schedule" element={<AcademicSchedulePage />} />
+          <Route path="/academic/assignments" element={<AcademicAssignmentsPage />} />
+          <Route path="/academic/exams" element={<AcademicExamsPage />} />
+          <Route path="/academic/grades" element={<GradesGpaPage />} />
+          <Route path="/academic/krs-khs" element={<KrsKhsPage />} />
+          <Route path="/academic/advising" element={<AcademicAdvisingPage />} />
+          <Route path="/academic/thesis" element={<ThesisPage />} />
+          <Route path="/academic/scholarships" element={<ScholarshipsAchievementsPage />} />
+          <Route path="/academic/materials" element={<AcademicMaterialsPage />} />
+          <Route path="/academic/administration" element={<AdministrationGraduationPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

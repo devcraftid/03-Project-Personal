@@ -39,9 +39,17 @@ searchRouter.get('/', async (req: AuthenticatedRequest, res, next) => {
         const searchable = [
           row.title,
           row.name,
+          row.fullName,
+          row.courseName,
+          row.code,
+          row.nim,
+          row.lecturer,
+          row.advisorName,
+          row.topic,
           row.description,
           row.content,
           row.notes,
+          row.studyNotes,
           row.category,
           row.waitingFor,
           row.contactName,
@@ -56,8 +64,10 @@ searchRouter.get('/', async (req: AuthenticatedRequest, res, next) => {
           results.push({
             entityType,
             id: String(row.id),
-            title: String(row.title || row.name || row.category || 'Item'),
-            subtitle: String(row.description || row.notes || row.category || entityType).slice(0, 120),
+            title: String(row.title || row.name || row.fullName || row.courseName || row.topic || row.category || 'Item'),
+            subtitle: String(
+              row.courseName || row.description || row.notes || row.category || entityType,
+            ).slice(0, 120),
             updatedAt: String(row.updatedAt),
             isArchived: Boolean(row.isArchived),
           });

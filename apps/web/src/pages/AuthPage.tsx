@@ -1,9 +1,10 @@
 import { ArrowRight, Code2, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/contexts/AuthContext';
+import { syncNativeSystemBars } from '@/contexts/ThemeContext';
 import { ApiError } from '@/lib/api';
 
 export function AuthPage() {
@@ -18,6 +19,10 @@ export function AuthPage() {
 
   const [pointer, setPointer] = useState({ x: 50, y: 35 });
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+
+  useEffect(() => {
+    syncNativeSystemBars(true, '#0c0d10');
+  }, []);
 
   const handleContainerMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

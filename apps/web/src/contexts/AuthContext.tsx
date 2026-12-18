@@ -10,6 +10,7 @@ import {
   setStoredUser,
 } from '@/lib/api';
 import { runSync } from '@/sync/syncEngine';
+import { syncSoundSettingsFromProfile } from '@/lib/notifications';
 import { useTheme } from './ThemeContext';
 
 interface AuthContextValue {
@@ -41,12 +42,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const res = await authApi.me();
         setUser(res.user);
         setStoredUser(res.user);
+        syncSoundSettingsFromProfile(res.user.settings);
         if (res.user.theme && !localStorage.getItem('mylife_theme')) {
           setTheme(res.user.theme);
         }
       } else {
         const cached = getStoredUser();
         setUser(cached);
+        syncSoundSettingsFromProfile(cached?.settings);
       }
     } catch (err) {
       const cached = getStoredUser();
@@ -70,6 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await authApi.login({ email, password });
     setStoredAuth(res.accessToken, res.refreshToken, res.user);
     setUser(res.user);
+    syncSoundSettingsFromProfile(res.user.settings);
     if (res.user.theme) setTheme(res.user.theme);
     await runSync(res.user.id);
   };

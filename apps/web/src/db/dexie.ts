@@ -1,6 +1,15 @@
 import type {
+  AcademicAdminRecordEntity,
+  AcademicAdvisingEntity,
+  AcademicAgendaEntity,
+  AcademicAssignmentEntity,
+  AcademicEnrollmentEntity,
+  AcademicExamEntity,
+  AcademicMaterialEntity,
   ActivityLogEntity,
   CalendarEventEntity,
+  CourseEntity,
+  CourseScheduleEntity,
   DocumentEntity,
   FinanceAccountEntity,
   FinanceBudgetEntity,
@@ -12,8 +21,11 @@ import type {
   NoteEntity,
   ProjectEntity,
   ReminderEntity,
+  ScholarshipAchievementEntity,
+  StudentProfileEntity,
   SyncableEntityType,
   TaskEntity,
+  ThesisRecordEntity,
   WaitingItemEntity,
 } from '@mylife/shared';
 import Dexie, { type Table } from 'dexie';
@@ -68,6 +80,18 @@ export class MyLifeDexieDB extends Dexie {
   documents!: Table<DocumentEntity, string>;
   waitingItems!: Table<WaitingItemEntity, string>;
   followUps!: Table<FollowUpEntity, string>;
+  studentProfiles!: Table<StudentProfileEntity, string>;
+  courses!: Table<CourseEntity, string>;
+  courseSchedules!: Table<CourseScheduleEntity, string>;
+  academicAssignments!: Table<AcademicAssignmentEntity, string>;
+  academicExams!: Table<AcademicExamEntity, string>;
+  academicAgendas!: Table<AcademicAgendaEntity, string>;
+  academicEnrollments!: Table<AcademicEnrollmentEntity, string>;
+  academicAdvisings!: Table<AcademicAdvisingEntity, string>;
+  thesisRecords!: Table<ThesisRecordEntity, string>;
+  scholarshipsAchievements!: Table<ScholarshipAchievementEntity, string>;
+  academicMaterials!: Table<AcademicMaterialEntity, string>;
+  academicAdminRecords!: Table<AcademicAdminRecordEntity, string>;
   activityLogs!: Table<ActivityLogEntity, string>;
   syncQueue!: Table<SyncQueueItem, string>;
   syncConflicts!: Table<SyncConflictItem, string>;
@@ -75,7 +99,7 @@ export class MyLifeDexieDB extends Dexie {
 
   constructor(name = 'MyLifeOfflineDB') {
     super(name);
-    this.version(1).stores({
+    const v1Stores = {
       projects: 'id, userId, status, isArchived, updatedAt, deletedAt',
       goals: 'id, userId, projectId, status, isArchived, updatedAt, deletedAt',
       habits: 'id, userId, goalId, isArchived, updatedAt, deletedAt',
@@ -94,6 +118,22 @@ export class MyLifeDexieDB extends Dexie {
       syncQueue: 'id, userId, entityType, entityId, status, nextRetryAt, createdAt',
       syncConflicts: 'id, userId, entityType, entityId, createdAt',
       syncMeta: 'userId',
+    };
+    this.version(1).stores(v1Stores);
+    this.version(2).stores({
+      ...v1Stores,
+      studentProfiles: 'id, userId, nim, activeSemester, isArchived, updatedAt, deletedAt',
+      courses: 'id, userId, code, semester, status, isArchived, updatedAt, deletedAt',
+      courseSchedules: 'id, userId, courseId, dayOfWeek, isArchived, updatedAt, deletedAt',
+      academicAssignments: 'id, userId, courseId, status, dueAt, isArchived, updatedAt, deletedAt',
+      academicExams: 'id, userId, courseId, examType, examDate, isArchived, updatedAt, deletedAt',
+      academicAgendas: 'id, userId, category, semester, startDate, isArchived, updatedAt, deletedAt',
+      academicEnrollments: 'id, userId, semester, krsStatus, isArchived, updatedAt, deletedAt',
+      academicAdvisings: 'id, userId, advisingType, consultDate, status, isArchived, updatedAt, deletedAt',
+      thesisRecords: 'id, userId, overallStatus, isArchived, updatedAt, deletedAt',
+      scholarshipsAchievements: 'id, userId, entryKind, category, deadlineOrDate, isArchived, updatedAt, deletedAt',
+      academicMaterials: 'id, userId, courseId, semester, materialType, isBookmarked, isArchived, updatedAt, deletedAt',
+      academicAdminRecords: 'id, userId, recordKind, semester, status, isArchived, updatedAt, deletedAt',
     });
   }
 

@@ -10,6 +10,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import type { PgTableWithColumns } from 'drizzle-orm/pg-core';
 import { getDb } from '../db/index.js';
 import {
+  courses,
   financeAccounts,
   goals,
   habits,
@@ -65,6 +66,10 @@ async function verifyForeignKeysOwned(
   }
   if (entityType === 'followUps' && data.waitingItemId) {
     const err = await checkOwnership(waitingItems, data.waitingItemId, 'waiting item');
+    if (err) return err;
+  }
+  if ('courseId' in data && data.courseId) {
+    const err = await checkOwnership(courses, data.courseId, 'course');
     if (err) return err;
   }
   return null;

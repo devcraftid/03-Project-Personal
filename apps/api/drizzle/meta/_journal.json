@@ -8,6 +8,13 @@
       "when": 1797558458898,
       "tag": "0000_youthful_stature",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797570537836,
+      "tag": "0001_perpetual_speedball",
+      "breakpoints": true
     }
   ]
 }

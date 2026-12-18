@@ -23,6 +23,17 @@ export function ArchivePage() {
     documents: 'Dokumen',
     waitingItems: 'Daftar Tunggu',
     followUps: 'Tindak Lanjut',
+    courses: 'Mata Kuliah',
+    courseSchedules: 'Jadwal Kuliah',
+    academicAssignments: 'Tugas Kuliah',
+    academicExams: 'Ujian & Kuis',
+    academicAgendas: 'Kalender Akademik',
+    academicEnrollments: 'KRS & KHS',
+    academicAdvisings: 'Bimbingan Akademik',
+    thesisRecords: 'Skripsi / Tugas Akhir',
+    scholarshipsAchievements: 'Beasiswa & Prestasi',
+    academicMaterials: 'Materi & Referensi',
+    academicAdminRecords: 'Administrasi & Kelulusan',
   };
 
   return (

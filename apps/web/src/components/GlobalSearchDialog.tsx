@@ -21,6 +21,18 @@ const ENTITY_META: Partial<Record<SyncableEntityType, { route: string; label: st
   documents: { route: '/documents', label: 'Dokumen' },
   waitingItems: { route: '/waiting', label: 'Daftar Tunggu' },
   followUps: { route: '/follow-ups', label: 'Tindak Lanjut' },
+  studentProfiles: { route: '/academic/profile', label: 'Profil Mahasiswa' },
+  courses: { route: '/academic/courses', label: 'Mata Kuliah' },
+  courseSchedules: { route: '/academic/schedule', label: 'Jadwal Kuliah' },
+  academicAssignments: { route: '/academic/assignments', label: 'Tugas Kuliah' },
+  academicExams: { route: '/academic/exams', label: 'Ujian & Kuis' },
+  academicAgendas: { route: '/academic/schedule', label: 'Kalender Akademik' },
+  academicEnrollments: { route: '/academic/krs-khs', label: 'KRS & KHS' },
+  academicAdvisings: { route: '/academic/advising', label: 'Bimbingan Akademik' },
+  thesisRecords: { route: '/academic/thesis', label: 'Skripsi / TA' },
+  scholarshipsAchievements: { route: '/academic/scholarships', label: 'Beasiswa & Prestasi' },
+  academicMaterials: { route: '/academic/materials', label: 'Materi & Referensi' },
+  academicAdminRecords: { route: '/academic/administration', label: 'Administrasi & Kelulusan' },
 };
 
 interface SearchHit {
@@ -50,9 +62,11 @@ export function GlobalSearchDialog({ open, onClose }: { open: boolean; onClose: 
         const rows = await db.getEntityTable(entityType).where('userId').equals(user.id).toArray();
         for (const row of rows) {
           if (row.deletedAt) continue;
-          const title = String(row.title || row.name || row.category || 'Tanpa Judul');
+          const title = String(
+            row.title || row.name || row.fullName || row.courseName || row.topic || row.category || `Semester ${row.semester || ''}` || 'Tanpa Judul',
+          );
           const subtitle = String(
-            row.description || row.notes || row.content || row.waitingFor || row.contactName || row.category || '',
+            row.courseName || row.description || row.notes || row.studyNotes || row.content || row.waitingFor || row.contactName || row.category || '',
           ).slice(0, 100);
           collected.push({
             entityType,

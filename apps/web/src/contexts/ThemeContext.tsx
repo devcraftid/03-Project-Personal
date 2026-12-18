@@ -10,15 +10,40 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const THEME_KEY = 'mylife_theme';
 
+declare global {
+  interface Window {
+    AndroidSystemUI?: {
+      setSystemBars: (isDark: boolean, bgHex: string) => void;
+      getSafeTopDp?: () => number;
+    };
+  }
+}
+
+export function syncNativeSystemBars(isDark: boolean, bgHex?: string) {
+  const color = bgHex || (isDark ? '#0b1120' : '#f8fafc');
+  try {
+    if (typeof document !== 'undefined') {
+      const topDp = window.AndroidSystemUI?.getSafeTopDp?.();
+      if (typeof topDp === 'number' && topDp > 0) {
+        document.documentElement.style.setProperty('--safe-top', `${topDp}px`);
+      }
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) {
+        meta.setAttribute('content', color);
+      }
+    }
+    window.AndroidSystemUI?.setSystemBars(isDark, color);
+  } catch {
+    // ignore outside native Android shell
+  }
+}
+
 function applyDomTheme(resolved: 'light' | 'dark') {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.classList.toggle('dark', resolved === 'dark');
   root.style.colorScheme = resolved;
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) {
-    meta.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#f8fafc');
-  }
+  syncNativeSystemBars(resolved === 'dark', resolved === 'dark' ? '#0b1120' : '#f8fafc');
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
