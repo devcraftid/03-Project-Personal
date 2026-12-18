@@ -13,6 +13,9 @@ import type {
   DocumentEntity,
   FinanceAccountEntity,
   FinanceBudgetEntity,
+  FinanceBusinessRecordEntity,
+  FinanceDebtEntity,
+  FinanceSavingAssetEntity,
   FinanceTransactionEntity,
   FollowUpEntity,
   GoalEntity,
@@ -92,6 +95,9 @@ export class MyLifeDexieDB extends Dexie {
   scholarshipsAchievements!: Table<ScholarshipAchievementEntity, string>;
   academicMaterials!: Table<AcademicMaterialEntity, string>;
   academicAdminRecords!: Table<AcademicAdminRecordEntity, string>;
+  financeSavingsAssets!: Table<FinanceSavingAssetEntity, string>;
+  financeDebts!: Table<FinanceDebtEntity, string>;
+  financeBusinessRecords!: Table<FinanceBusinessRecordEntity, string>;
   activityLogs!: Table<ActivityLogEntity, string>;
   syncQueue!: Table<SyncQueueItem, string>;
   syncConflicts!: Table<SyncConflictItem, string>;
@@ -119,8 +125,7 @@ export class MyLifeDexieDB extends Dexie {
       syncConflicts: 'id, userId, entityType, entityId, createdAt',
       syncMeta: 'userId',
     };
-    this.version(1).stores(v1Stores);
-    this.version(2).stores({
+    const v2Stores = {
       ...v1Stores,
       studentProfiles: 'id, userId, nim, activeSemester, isArchived, updatedAt, deletedAt',
       courses: 'id, userId, code, semester, status, isArchived, updatedAt, deletedAt',
@@ -134,6 +139,14 @@ export class MyLifeDexieDB extends Dexie {
       scholarshipsAchievements: 'id, userId, entryKind, category, deadlineOrDate, isArchived, updatedAt, deletedAt',
       academicMaterials: 'id, userId, courseId, semester, materialType, isBookmarked, isArchived, updatedAt, deletedAt',
       academicAdminRecords: 'id, userId, recordKind, semester, status, isArchived, updatedAt, deletedAt',
+    };
+    this.version(1).stores(v1Stores);
+    this.version(2).stores(v2Stores);
+    this.version(3).stores({
+      ...v2Stores,
+      financeSavingsAssets: 'id, userId, entryKind, isArchived, updatedAt, deletedAt',
+      financeDebts: 'id, userId, debtType, status, dueDate, isArchived, updatedAt, deletedAt',
+      financeBusinessRecords: 'id, userId, businessName, entryType, recordDate, isArchived, updatedAt, deletedAt',
     });
   }
 

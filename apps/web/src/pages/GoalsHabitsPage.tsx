@@ -188,10 +188,10 @@ export function GoalsHabitsPage() {
               return (
                 <Card key={g.id}>
                   <CardHeader className="pb-2 flex flex-row items-start justify-between gap-2">
-                    <div className="cursor-pointer min-w-0" onClick={() => openEditGoal(g)}>
-                      <CardTitle className="flex items-center gap-2 truncate">
+                    <div className="cursor-pointer min-w-0 flex-1" onClick={() => openEditGoal(g)}>
+                      <CardTitle className="flex items-center gap-2 min-w-0">
                         <Target className="h-4 w-4 text-primary shrink-0" />
-                        <span className="truncate">{g.title}</span>
+                        <span className="swipe-x">{g.title}</span>
                       </CardTitle>
                       <div className="flex items-center gap-1.5 mt-1.5">
                         <Badge variant="secondary">{g.category}</Badge>

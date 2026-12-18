@@ -601,6 +601,45 @@ export const academicAdminRecordInputSchema = z.object({
   notes: z.string().max(4000).optional().default(''),
 });
 
+export const financeSavingAssetInputSchema = z.object({
+  ...baseSyncFields,
+  entryKind: z.enum(['tabungan', 'dana_darurat', 'rekening', 'kendaraan', 'properti', 'aset_lain']).optional().default('tabungan'),
+  name: z.string().trim().min(1).max(160),
+  targetAmount: z.number().finite().min(0).optional().default(0),
+  currentAmount: z.number().finite().min(0).optional().default(0),
+  targetDate: nullableIsoDateTimeSchema.default(null),
+  notes: z.string().max(4000).optional().default(''),
+});
+
+export const financeDebtInputSchema = z.object({
+  ...baseSyncFields,
+  debtType: z.enum(['utang', 'piutang', 'pinjaman_bank', 'cicilan']).optional().default('utang'),
+  title: z.string().trim().min(1).max(200),
+  counterparty: z.string().trim().max(160).optional().default(''),
+  principalAmount: z.number().finite().min(0).optional().default(0),
+  paidAmount: z.number().finite().min(0).optional().default(0),
+  interestRate: z.number().finite().min(0).max(500).optional().default(0),
+  installmentAmount: z.number().finite().min(0).optional().default(0),
+  dueDate: nullableIsoDateTimeSchema.default(null),
+  status: z.enum(['aktif', 'lunas', 'terlambat']).optional().default('aktif'),
+  notes: z.string().max(4000).optional().default(''),
+  paymentHistory: z
+    .array(z.object({ id: z.string(), date: isoDateTimeSchema, amount: z.number(), note: z.string() }))
+    .optional()
+    .default([]),
+});
+
+export const financeBusinessRecordInputSchema = z.object({
+  ...baseSyncFields,
+  businessName: z.string().trim().max(160).optional().default('Usaha Utama'),
+  entryType: z.enum(['modal', 'omzet', 'hpp', 'operasional']).optional().default('omzet'),
+  title: z.string().trim().min(1).max(200),
+  amount: z.number().finite().min(0).optional().default(0),
+  recordDate: isoDateTimeSchema,
+  category: z.string().trim().max(100).optional().default('Umum'),
+  notes: z.string().max(4000).optional().default(''),
+});
+
 export const entitySchemas = {
   projects: projectInputSchema,
   goals: goalInputSchema,
@@ -628,6 +667,9 @@ export const entitySchemas = {
   scholarshipsAchievements: scholarshipAchievementInputSchema,
   academicMaterials: academicMaterialInputSchema,
   academicAdminRecords: academicAdminRecordInputSchema,
+  financeSavingsAssets: financeSavingAssetInputSchema,
+  financeDebts: financeDebtInputSchema,
+  financeBusinessRecords: financeBusinessRecordInputSchema,
 } as const;
 
 export const syncMutationSchema = z.object({

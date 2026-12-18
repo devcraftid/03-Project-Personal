@@ -221,8 +221,8 @@ export function CalendarPage() {
               selectedDayEvents.map((ev) => (
                 <div key={ev.id} className="rounded-xl border p-3 space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="cursor-pointer min-w-0" onClick={() => openEdit(ev)}>
-                      <p className="font-semibold text-sm truncate">{ev.title}</p>
+                    <div className="cursor-pointer min-w-0 flex-1" onClick={() => openEdit(ev)}>
+                      <p className="font-semibold text-sm swipe-x">{ev.title}</p>
                       <p className="text-xs text-muted-foreground">{formatDateTime(ev.startAt)}</p>
                     </div>
                     <div className="flex items-center gap-1">

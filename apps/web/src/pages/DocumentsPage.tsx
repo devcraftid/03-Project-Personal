@@ -343,8 +343,8 @@ export function DocumentsPage() {
                         ) : (
                           <FileText className="h-5 w-5 text-primary mt-0.5 shrink-0" />
                         )}
-                        <div className="min-w-0">
-                          <p className="font-semibold text-sm truncate">{doc.title}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-sm swipe-x">{doc.title}</p>
                           <p className="text-xs text-muted-foreground">
                             {doc.category} • {formatDate(doc.updatedAt)}
                             {doc.fileSize > 0 ? ` • ${formatBytes(doc.fileSize)}` : ''}

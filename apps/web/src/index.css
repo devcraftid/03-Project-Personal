@@ -123,3 +123,23 @@
   caret-color: #f4f4f5;
   transition: background-color 5000s ease-in-out 0s;
 }
+
+.swipe-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  touch-action: pan-x pan-y;
+}
+
+@media (hover: none) {
+  .swipe-x {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .swipe-x::-webkit-scrollbar {
+    display: none;
+  }
+}

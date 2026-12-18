@@ -108,15 +108,15 @@ export function ProjectsPage() {
             return (
               <Card key={proj.id} className="hover:border-primary/40 transition-colors">
                 <CardHeader className="pb-2 flex flex-row items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0 cursor-pointer" onClick={() => setSelectedProject(proj)}>
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer" onClick={() => setSelectedProject(proj)}>
                     <div
                       className="h-8 w-8 rounded-lg flex items-center justify-center text-white shrink-0"
                       style={{ backgroundColor: proj.color }}
                     >
                       <FolderKanban className="h-4 w-4" />
                     </div>
-                    <div className="min-w-0">
-                      <CardTitle className="truncate">{proj.name}</CardTitle>
+                    <div className="min-w-0 flex-1">
+                      <CardTitle className="swipe-x">{proj.name}</CardTitle>
                       <Badge variant="outline" className="mt-1">
                         {statusLabel}
                       </Badge>

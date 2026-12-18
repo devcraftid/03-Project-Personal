@@ -212,11 +212,11 @@ export function AcademicMaterialsPage() {
                     onClick={() => openMaterial(m)}
                     title={m.externalUrl ? 'Klik untuk membuka PDF / Link' : m.fileData ? 'Klik untuk membuka file' : 'Lihat detail'}
                   >
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <FolderOpen className="h-3.5 w-3.5 text-primary" />
-                      <span className="truncate">{m.courseName} • Sem {m.semester}</span>
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
+                      <FolderOpen className="h-3.5 w-3.5 text-primary shrink-0" />
+                      <span className="swipe-x">{m.courseName} • Sem {m.semester}</span>
                     </div>
-                    <p className="font-semibold text-sm truncate mt-1 text-primary hover:underline">{m.title}</p>
+                    <p className="font-semibold text-sm swipe-x mt-1 text-primary hover:underline">{m.title}</p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button

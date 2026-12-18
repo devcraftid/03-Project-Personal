@@ -870,6 +870,81 @@ export const academicAdminRecords = pgTable(
   (t) => [index('academic_admin_records_user_updated_idx').on(t.userId, t.updatedAt)],
 );
 
+export const financeSavingsAssets = pgTable(
+  'finance_savings_assets',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    entryKind: text('entry_kind').notNull().default('tabungan'),
+    name: text('name').notNull(),
+    targetAmount: doublePrecision('target_amount').notNull().default(0),
+    currentAmount: doublePrecision('current_amount').notNull().default(0),
+    targetDate: timestamp('target_date', { withTimezone: true, mode: 'string' }),
+    notes: text('notes').notNull().default(''),
+    isArchived: boolean('is_archived').notNull().default(false),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
+  },
+  (t) => [index('finance_savings_assets_user_updated_idx').on(t.userId, t.updatedAt)],
+);
+
+export const financeDebts = pgTable(
+  'finance_debts',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    debtType: text('debt_type').notNull().default('utang'),
+    title: text('title').notNull(),
+    counterparty: text('counterparty').notNull().default(''),
+    principalAmount: doublePrecision('principal_amount').notNull().default(0),
+    paidAmount: doublePrecision('paid_amount').notNull().default(0),
+    interestRate: doublePrecision('interest_rate').notNull().default(0),
+    installmentAmount: doublePrecision('installment_amount').notNull().default(0),
+    dueDate: timestamp('due_date', { withTimezone: true, mode: 'string' }),
+    status: text('status').notNull().default('aktif'),
+    notes: text('notes').notNull().default(''),
+    paymentHistory: jsonb('payment_history')
+      .$type<Array<{ id: string; date: string; amount: number; note: string }>>()
+      .notNull()
+      .default([]),
+    isArchived: boolean('is_archived').notNull().default(false),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
+  },
+  (t) => [index('finance_debts_user_updated_idx').on(t.userId, t.updatedAt)],
+);
+
+export const financeBusinessRecords = pgTable(
+  'finance_business_records',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    businessName: text('business_name').notNull().default('Usaha Utama'),
+    entryType: text('entry_type').notNull().default('omzet'),
+    title: text('title').notNull(),
+    amount: doublePrecision('amount').notNull().default(0),
+    recordDate: timestamp('record_date', { withTimezone: true, mode: 'string' }).notNull(),
+    category: text('category').notNull().default('Umum'),
+    notes: text('notes').notNull().default(''),
+    isArchived: boolean('is_archived').notNull().default(false),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
+  },
+  (t) => [index('finance_business_records_user_updated_idx').on(t.userId, t.updatedAt)],
+);
+
 export const syncableTables = {
   projects,
   goals,
@@ -897,4 +972,7 @@ export const syncableTables = {
   scholarshipsAchievements,
   academicMaterials,
   academicAdminRecords,
+  financeSavingsAssets,
+  financeDebts,
+  financeBusinessRecords,
 } as const;

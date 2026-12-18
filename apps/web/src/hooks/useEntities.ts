@@ -57,6 +57,9 @@ export function useArchivedEntities() {
         'scholarshipsAchievements',
         'academicMaterials',
         'academicAdminRecords',
+        'financeSavingsAssets',
+        'financeDebts',
+        'financeBusinessRecords',
       ];
       const items: Array<{
         entityType: SyncableEntityType;

@@ -33,6 +33,9 @@ const ENTITY_META: Partial<Record<SyncableEntityType, { route: string; label: st
   scholarshipsAchievements: { route: '/academic/scholarships', label: 'Beasiswa & Prestasi' },
   academicMaterials: { route: '/academic/materials', label: 'Materi & Referensi' },
   academicAdminRecords: { route: '/academic/administration', label: 'Administrasi & Kelulusan' },
+  financeSavingsAssets: { route: '/finance?tab=tabungan', label: 'Tabungan & Aset' },
+  financeDebts: { route: '/finance?tab=utang', label: 'Utang & Pinjaman' },
+  financeBusinessRecords: { route: '/finance?tab=bisnis', label: 'Modal & Bisnis' },
 };
 
 interface SearchHit {

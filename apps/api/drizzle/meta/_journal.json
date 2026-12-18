@@ -15,6 +15,13 @@
       "when": 1797570537836,
       "tag": "0001_perpetual_speedball",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797581993054,
+      "tag": "0002_spotty_cargill",
+      "breakpoints": true
     }
   ]
 }

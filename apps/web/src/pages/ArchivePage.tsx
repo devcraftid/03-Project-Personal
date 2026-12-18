@@ -34,6 +34,9 @@ export function ArchivePage() {
     scholarshipsAchievements: 'Beasiswa & Prestasi',
     academicMaterials: 'Materi & Referensi',
     academicAdminRecords: 'Administrasi & Kelulusan',
+    financeSavingsAssets: 'Tabungan & Aset',
+    financeDebts: 'Utang & Pinjaman',
+    financeBusinessRecords: 'Modal & Bisnis',
   };
 
   return (
@@ -54,8 +57,8 @@ export function ArchivePage() {
           {archived.map((item) => (
             <Card key={`${item.entityType}-${item.id}`}>
               <CardContent className="p-4 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm truncate">{item.title}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-sm swipe-x">{item.title}</p>
                   <div className="flex items-center gap-2 mt-1">
                     <Badge variant="secondary">{entityLabels[item.entityType] || item.entityType}</Badge>
                     <span className="text-xs text-muted-foreground">Diperbarui {formatDateTime(item.updatedAt)}</span>

@@ -33,6 +33,9 @@ const MODULE_MAP: { type: SyncableEntityType; label: string; route: string }[] =
   { type: 'scholarshipsAchievements', label: 'Beasiswa & Prestasi', route: '/academic/scholarships' },
   { type: 'academicMaterials', label: 'Materi & Referensi', route: '/academic/materials' },
   { type: 'academicAdminRecords', label: 'Administrasi & Kelulusan', route: '/academic/administration' },
+  { type: 'financeSavingsAssets', label: 'Tabungan & Aset', route: '/finance?tab=tabungan' },
+  { type: 'financeDebts', label: 'Utang & Pinjaman', route: '/finance?tab=utang' },
+  { type: 'financeBusinessRecords', label: 'Modal & Bisnis', route: '/finance?tab=bisnis' },
 ];
 
 export function SearchPage() {
@@ -129,9 +132,9 @@ export function SearchPage() {
             <Link key={`${item.type}-${item.id}`} to={item.route} className="block">
               <Card className="hover:border-primary/50 transition-colors">
                 <CardContent className="p-4 flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm truncate">{item.title}</p>
-                    {item.body && <p className="text-xs text-muted-foreground truncate mt-0.5">{item.body}</p>}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm swipe-x">{item.title}</p>
+                    {item.body && <p className="text-xs text-muted-foreground swipe-x mt-0.5">{item.body}</p>}
                     <p className="text-[11px] text-muted-foreground mt-1">{formatDateTime(item.updatedAt)}</p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">

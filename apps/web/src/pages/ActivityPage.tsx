@@ -70,10 +70,10 @@ export function ActivityPage() {
           {combined.map((log) => (
             <Card key={log.id}>
               <CardContent className="p-3.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <History className="h-4 w-4 text-primary shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{log.summary}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium swipe-x">{log.summary}</p>
                     <p className="text-xs text-muted-foreground">{formatDateTime(log.createdAt)}</p>
                   </div>
                 </div>

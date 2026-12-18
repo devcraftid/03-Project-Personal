@@ -181,15 +181,15 @@ export function CoursesPage() {
                     return (
                       <Card key={c.id} className="hover:border-primary/40 transition-colors">
                         <CardHeader className="pb-2 flex flex-row items-start justify-between gap-2">
-                          <div className="min-w-0 cursor-pointer" onClick={() => setDetailCourse(c)}>
-                            <div className="flex items-center gap-1.5">
+                          <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setDetailCourse(c)}>
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               {c.code && <Badge variant="outline">{c.code}</Badge>}
                               <Badge variant={c.status === 'lulus' ? 'success' : c.status === 'tidak_lulus' ? 'destructive' : 'secondary'}>
                                 {c.status.replace('_', ' ')}
                               </Badge>
                             </div>
-                            <CardTitle className="mt-1.5 truncate">{c.name}</CardTitle>
-                            <p className="text-xs text-muted-foreground mt-0.5">{c.lecturer || 'Dosen belum diisi'}</p>
+                            <CardTitle className="mt-1.5 swipe-x">{c.name}</CardTitle>
+                            <p className="text-xs text-muted-foreground mt-0.5 swipe-x">{c.lecturer || 'Dosen belum diisi'}</p>
                           </div>
                           <div className="flex items-center gap-0.5 shrink-0">
                             <Button size="sm" variant="ghost" onClick={() => openEdit(c)}>Edit</Button>

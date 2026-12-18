@@ -23,17 +23,21 @@ import {
   GraduationCap,
   HardDriveDownload,
   History,
+  Landmark,
   LayoutDashboard,
   LayoutGrid,
   Library,
   LogOut,
   Moon,
+  PiggyBank,
+  Briefcase,
   RefreshCw,
   Search,
   Settings,
   StickyNote,
   Sun,
   Target,
+  TrendingUp,
   Trophy,
   UserCheck,
   Users,
@@ -90,14 +94,29 @@ const MENU_GROUPS = [
     ],
   },
   {
-    id: 'keuangan_kerja',
-    label: 'Keuangan & Kerja',
-    description: 'Dompet pribadi, proyek, target & dokumen',
+    id: 'keuangan',
+    label: 'Menu Keuangan',
+    description: 'Dashboard, kas, tabungan, utang, bisnis & laporan',
     icon: Wallet,
     accentClass: 'text-emerald-500 bg-emerald-500/10',
     defaultOpen: true,
     items: [
-      { to: '/finance', label: 'Keuangan Pribadi', icon: Wallet },
+      { to: '/finance?tab=dashboard', label: 'Dashboard Keuangan', icon: TrendingUp },
+      { to: '/finance?tab=transaksi', label: 'Pemasukan & Keluar', icon: Wallet },
+      { to: '/finance?tab=tabungan', label: 'Tabungan & Aset', icon: PiggyBank },
+      { to: '/finance?tab=utang', label: 'Utang & Pinjaman', icon: Landmark },
+      { to: '/finance?tab=bisnis', label: 'Modal & Bisnis', icon: Briefcase },
+      { to: '/finance?tab=laporan', label: 'Laporan Keuangan', icon: BarChart3 },
+    ],
+  },
+  {
+    id: 'kerja',
+    label: 'Produktivitas & Kerja',
+    description: 'Proyek, target kebiasaan, dokumen & tindak lanjut',
+    icon: FolderKanban,
+    accentClass: 'text-cyan-500 bg-cyan-500/10',
+    defaultOpen: false,
+    items: [
       { to: '/projects', label: 'Proyek', icon: FolderKanban },
       { to: '/goals', label: 'Target & Kebiasaan', icon: Target },
       { to: '/documents', label: 'Dokumen', icon: FileText },
@@ -461,23 +480,26 @@ export function AppLayout() {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 px-3 pb-3 pt-1 border-t border-border/50">
                         {group.items.map((item) => {
                           const Icon = item.icon;
+                          const itemActive = item.to.includes('?')
+                            ? `${location.pathname}${location.search}` === item.to ||
+                              (item.to === '/finance?tab=dashboard' && location.pathname === '/finance' && !location.search)
+                            : item.to === '/' || item.to === '/academic'
+                              ? location.pathname === item.to
+                              : location.pathname.startsWith(item.to);
                           return (
                             <NavLink
                               key={item.to}
                               to={item.to}
-                              end={item.to === '/' || item.to === '/academic'}
                               onClick={() => setMenuOpen(false)}
-                              className={({ isActive }) =>
-                                cn(
-                                  'flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-all duration-150',
-                                  isActive
-                                    ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                                    : 'bg-card hover:bg-accent text-foreground border-border/70',
-                                )
-                              }
+                              className={cn(
+                                'flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-all duration-150 min-w-0',
+                                itemActive
+                                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                                  : 'bg-card hover:bg-accent text-foreground border-border/70',
+                              )}
                             >
                               <Icon className="h-4 w-4 shrink-0" />
-                              <span className="truncate">{item.label}</span>
+                              <span className="swipe-x">{item.label}</span>
                             </NavLink>
                           );
                         })}

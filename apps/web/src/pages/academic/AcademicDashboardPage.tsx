@@ -274,9 +274,9 @@ export function AcademicDashboardPage() {
             ) : (
               todayClasses.map((s) => (
                 <div key={s.id} className="rounded-lg border p-2.5 text-xs space-y-0.5">
-                  <div className="flex items-center justify-between font-semibold">
-                    <span className="truncate">{s.courseName}</span>
-                    <Badge variant="outline">{s.startTime}-{s.endTime}</Badge>
+                  <div className="flex items-center justify-between gap-2 font-semibold">
+                    <span className="swipe-x min-w-0">{s.courseName}</span>
+                    <Badge variant="outline" className="shrink-0">{s.startTime}-{s.endTime}</Badge>
                   </div>
                   <p className="text-muted-foreground">
                     {s.room || 'Ruang belum diatur'} {s.building ? `• ${s.building}` : ''} • {s.lecturer || '-'}
@@ -301,8 +301,8 @@ export function AcademicDashboardPage() {
               pendingAssignments.slice(0, 5).map((a) => (
                 <div key={a.id} className="rounded-lg border p-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold truncate">{a.title}</span>
-                    <Badge variant="warning">{ASSIGNMENT_STATUS_LABELS[a.status] || a.status}</Badge>
+                    <span className="font-semibold swipe-x min-w-0">{a.title}</span>
+                    <Badge variant="warning" className="shrink-0">{ASSIGNMENT_STATUS_LABELS[a.status] || a.status}</Badge>
                   </div>
                   <p className="text-muted-foreground mt-0.5">
                     {a.courseName || 'Umum'} • Tenggat {formatDateTime(a.dueAt)}
@@ -327,8 +327,8 @@ export function AcademicDashboardPage() {
               upcomingExams.slice(0, 5).map((ex) => (
                 <div key={ex.id} className="rounded-lg border p-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold truncate">{ex.title}</span>
-                    <Badge variant="secondary">{EXAM_TYPE_LABELS[ex.examType] || ex.examType}</Badge>
+                    <span className="font-semibold swipe-x min-w-0">{ex.title}</span>
+                    <Badge variant="secondary" className="shrink-0">{EXAM_TYPE_LABELS[ex.examType] || ex.examType}</Badge>
                   </div>
                   <p className="text-muted-foreground mt-0.5">
                     {ex.courseName || '-'} • {formatDate(ex.examDate)} ({ex.startTime}) • R. {ex.room || '-'}

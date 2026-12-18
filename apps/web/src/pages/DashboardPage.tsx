@@ -226,8 +226,8 @@ export function DashboardPage() {
                       className="h-4 w-4 rounded border border-primary hover:bg-primary/20 shrink-0"
                       title="Tandai selesai"
                     />
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{task.title}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium swipe-x">{task.title}</p>
                       <p className="text-xs text-muted-foreground">
                         {task.dueDate ? `Tenggat ${formatDate(task.dueDate)}` : 'Tanpa tenggat'}
                       </p>
@@ -273,7 +273,7 @@ export function DashboardPage() {
                 stats.activeReminders.map((rem) => (
                   <div key={rem.id} className="rounded-lg border p-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium truncate">{rem.title}</span>
+                      <span className="font-medium swipe-x">{rem.title}</span>
                       <Badge variant={rem.status === 'triggered' ? 'destructive' : 'outline'}>
                         {rem.status === 'pending'
                           ? 'menunggu'
@@ -345,10 +345,10 @@ export function DashboardPage() {
               {stats.upcomingEvents.map((ev) => (
                 <div key={ev.id} className="rounded-xl border p-3 flex items-start gap-3">
                   <div className="w-1.5 self-stretch rounded-full shrink-0" style={{ backgroundColor: ev.color }} />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{ev.title}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium swipe-x">{ev.title}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{formatDateTime(ev.startAt)}</p>
-                    {ev.location && <p className="text-xs text-muted-foreground truncate">{ev.location}</p>}
+                    {ev.location && <p className="text-xs text-muted-foreground swipe-x">{ev.location}</p>}
                   </div>
                 </div>
               ))}

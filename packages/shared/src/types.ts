@@ -25,6 +25,9 @@ export const SYNCABLE_ENTITY_TYPES = [
   'scholarshipsAchievements',
   'academicMaterials',
   'academicAdminRecords',
+  'financeSavingsAssets',
+  'financeDebts',
+  'financeBusinessRecords',
 ] as const;
 
 export type SyncableEntityType = (typeof SYNCABLE_ENTITY_TYPES)[number];
@@ -562,6 +565,39 @@ export interface AcademicAdminRecordEntity extends ArchivableSyncEntity {
   notes: string;
 }
 
+export interface FinanceSavingAssetEntity extends ArchivableSyncEntity {
+  entryKind: 'tabungan' | 'dana_darurat' | 'rekening' | 'kendaraan' | 'properti' | 'aset_lain';
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  targetDate: string | null;
+  notes: string;
+}
+
+export interface FinanceDebtEntity extends ArchivableSyncEntity {
+  debtType: 'utang' | 'piutang' | 'pinjaman_bank' | 'cicilan';
+  title: string;
+  counterparty: string;
+  principalAmount: number;
+  paidAmount: number;
+  interestRate: number;
+  installmentAmount: number;
+  dueDate: string | null;
+  status: 'aktif' | 'lunas' | 'terlambat';
+  notes: string;
+  paymentHistory: Array<{ id: string; date: string; amount: number; note: string }>;
+}
+
+export interface FinanceBusinessRecordEntity extends ArchivableSyncEntity {
+  businessName: string;
+  entryType: 'modal' | 'omzet' | 'hpp' | 'operasional';
+  title: string;
+  amount: number;
+  recordDate: string;
+  category: string;
+  notes: string;
+}
+
 export interface EntityMap {
   projects: ProjectEntity;
   goals: GoalEntity;
@@ -589,4 +625,7 @@ export interface EntityMap {
   scholarshipsAchievements: ScholarshipAchievementEntity;
   academicMaterials: AcademicMaterialEntity;
   academicAdminRecords: AcademicAdminRecordEntity;
+  financeSavingsAssets: FinanceSavingAssetEntity;
+  financeDebts: FinanceDebtEntity;
+  financeBusinessRecords: FinanceBusinessRecordEntity;
 }
