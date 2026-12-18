@@ -11,14 +11,28 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/db/dexie';
 import { useEntityList } from '@/hooks/useEntities';
-import { AGENDA_CATEGORY_LABELS, ASSIGNMENT_STATUS_LABELS, computeCourseStats, DAY_NAMES, EXAM_TYPE_LABELS, getDayCardTheme, getSemesterBadgeClass, resolveScheduleTerm } from '@/lib/academic';
+import {
+  AGENDA_CATEGORY_LABELS,
+  ASSIGNMENT_STATUS_LABELS,
+  computeCourseStats,
+  DAY_NAMES,
+  EXAM_TYPE_LABELS,
+  formatFullDateId,
+  formatTimeWib,
+  getDayCardTheme,
+  getScheduleLiveStatus,
+  getSemesterBadgeClass,
+  getTodayDayNum,
+  resolveCurrentScheduleTerm,
+  resolveScheduleTerm,
+} from '@/lib/academic';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
 
 export function AcademicDashboardPage() {
@@ -69,16 +83,25 @@ export function AcademicDashboardPage() {
   );
 
   const courseMap = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
+  const [now, setNow] = useState<Date>(() => new Date());
 
-  const jsDay = new Date().getDay();
-  const todayDayNum = jsDay === 0 ? 7 : jsDay;
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const todayDayNum = getTodayDayNum(now);
   const activeScheduleTerm = useMemo(() => {
-    if (schedules.length === 0) return null;
-    const withTerms = schedules.map((s) => resolveScheduleTerm(s, courseMap));
-    const exactMatch = withTerms.find((t) => t.semester === activeSemester);
-    if (exactMatch) return exactMatch;
-    return withTerms.sort((a, b) => b.semester - a.semester || b.academicYear.localeCompare(a.academicYear))[0];
-  }, [schedules, courseMap, activeSemester]);
+    const map = new Map<string, { key: string; semester: number; academicYear: string; label: string }>();
+    for (const s of schedules) {
+      const term = resolveScheduleTerm(s, courseMap);
+      if (!map.has(term.key)) map.set(term.key, term);
+    }
+    const opts = Array.from(map.values()).sort(
+      (a, b) => a.semester - b.semester || a.academicYear.localeCompare(b.academicYear),
+    );
+    return resolveCurrentScheduleTerm(opts, agendas, activeSemester, now);
+  }, [schedules, courseMap, agendas, activeSemester, now]);
 
   const todayClasses = useMemo(
     () =>
@@ -87,8 +110,7 @@ export function AcademicDashboardPage() {
           if (s.dayOfWeek !== todayDayNum) return false;
           if (!activeScheduleTerm) return true;
           const term = resolveScheduleTerm(s, courseMap);
-          return term.semester === activeScheduleTerm.semester &&
-            (!term.academicYear || !activeScheduleTerm.academicYear || term.academicYear === activeScheduleTerm.academicYear);
+          return term.key === activeScheduleTerm.key;
         })
         .sort((a, b) => a.startTime.localeCompare(b.startTime)),
     [schedules, courseMap, todayDayNum, activeScheduleTerm],
@@ -278,19 +300,27 @@ export function AcademicDashboardPage() {
       {/* Widget Jadwal Hari Ini, Tugas Terdekat, Ujian Terdekat */}
       <div className="grid lg:grid-cols-3 gap-5">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-base flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-primary" /> Kuliah Hari Ini ({DAY_NAMES[todayDayNum]})
-            </CardTitle>
-            <Link to="/academic/schedule" className="text-xs text-primary hover:underline">Jadwal</Link>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-primary" /> Kuliah Hari Ini ({DAY_NAMES[todayDayNum]})
+              </CardTitle>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {formatFullDateId(now)} • {formatTimeWib(now)} WIB {activeScheduleTerm ? `• ${activeScheduleTerm.label}` : ''}
+              </p>
+            </div>
+            <Link to="/academic/schedule" className="text-xs text-primary hover:underline shrink-0">Jadwal</Link>
           </CardHeader>
           <CardContent className="space-y-2">
             {todayClasses.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">Tidak ada jadwal kuliah hari ini.</p>
+              <p className="text-xs text-muted-foreground py-4 text-center">
+                Tidak ada jadwal kuliah hari ini {activeScheduleTerm ? `(${activeScheduleTerm.label})` : ''}.
+              </p>
             ) : (
               todayClasses.map((s) => {
                 const term = resolveScheduleTerm(s, courseMap);
                 const theme = getDayCardTheme(s.dayOfWeek);
+                const live = getScheduleLiveStatus(s, now);
                 return (
                   <div key={s.id} className={`rounded-lg border p-2.5 text-xs space-y-1 ${theme.itemCard}`}>
                     <div className="flex items-center justify-between gap-2 font-semibold">
@@ -299,12 +329,20 @@ export function AcademicDashboardPage() {
                         {s.startTime}-{s.endTime}
                       </span>
                     </div>
-                    <p className="text-muted-foreground flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+                      {live && (
+                        <Badge
+                          variant={live.state === 'live' ? 'success' : live.state === 'upcoming' ? 'default' : 'secondary'}
+                          className="text-[10px] px-1.5 py-0"
+                        >
+                          {live.state === 'live' ? `● ${live.label} (${live.detail})` : live.detail}
+                        </Badge>
+                      )}
                       <span className={`inline-flex items-center rounded border px-1.5 py-0 text-[10px] font-semibold ${getSemesterBadgeClass(term.semester)}`}>
                         {term.label}
                       </span>
                       <span>{s.room || 'Ruang belum diatur'} {s.building ? `• ${s.building}` : ''} • {s.lecturer || '-'}</span>
-                    </p>
+                    </div>
                   </div>
                 );
               })

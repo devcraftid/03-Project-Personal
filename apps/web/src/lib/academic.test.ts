@@ -1,6 +1,6 @@
 import type { CourseEntity, CourseScheduleEntity } from '@mylife/shared';
 import { describe, expect, it } from 'vitest';
-import { detectScheduleConflicts, resolveScheduleTerm } from './academic';
+import { detectScheduleConflicts, getScheduleLiveStatus, resolveCurrentScheduleTerm, resolveScheduleTerm } from './academic';
 
 function makeSchedule(overrides: Partial<CourseScheduleEntity>): CourseScheduleEntity {
   const now = '2026-01-01T00:00:00.000Z';
@@ -106,5 +106,24 @@ describe('schedule term grouping and conflict detection', () => {
     const term = resolveScheduleTerm(legacySem2, courseMap);
     expect(term.semester).toBe(2);
     expect(term.academicYear).toBe('2023/2024');
+  });
+
+  it('picks current semester by agenda date range and computes live class status', () => {
+    const terms = [
+      { semester: 5, academicYear: '2025/2026', key: '5|2025/2026', label: 'Sem 5 • 2025/2026' },
+      { semester: 6, academicYear: '2025/2026', key: '6|2025/2026', label: 'Sem 6 • 2025/2026' },
+    ];
+    const agendas = [
+      { semester: 6, startDate: '2026-03-02T08:00:00+07:00', endDate: '2026-07-04T17:00:00+07:00' },
+    ];
+    const midSem6 = new Date('2026-05-11T19:00:00+07:00'); // Senin
+    const picked = resolveCurrentScheduleTerm(terms, agendas, 7, midSem6);
+    expect(picked?.semester).toBe(6);
+
+    const liveStatus = getScheduleLiveStatus(
+      { dayOfWeek: 1, startTime: '18:20', endTime: '20:00' },
+      midSem6,
+    );
+    expect(liveStatus?.state).toBe('live');
   });
 });

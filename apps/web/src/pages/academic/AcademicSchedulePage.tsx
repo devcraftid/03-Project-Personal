@@ -1,13 +1,26 @@
 import type { AcademicAgendaCategory, AcademicAgendaEntity, CourseScheduleEntity } from '@mylife/shared';
 import { AlertTriangle, BellRing, Calendar as CalIcon, CalendarSync, Clock, ExternalLink, MapPin, Plus, Trash2, User } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { useEntityActions, useEntityList } from '@/hooks/useEntities';
-import { AGENDA_CATEGORY_LABELS, DAY_NAMES, detectScheduleConflicts, getDayCardTheme, getSemesterBadgeClass, nextOccurrenceForDayOfWeek, resolveScheduleTerm } from '@/lib/academic';
+import {
+  AGENDA_CATEGORY_LABELS,
+  DAY_NAMES,
+  detectScheduleConflicts,
+  formatFullDateId,
+  formatTimeWib,
+  getDayCardTheme,
+  getScheduleLiveStatus,
+  getSemesterBadgeClass,
+  getTodayDayNum,
+  nextOccurrenceForDayOfWeek,
+  resolveCurrentScheduleTerm,
+  resolveScheduleTerm,
+} from '@/lib/academic';
 import { formatDate, toLocalDateInput } from '@/lib/utils';
 
 export function AcademicSchedulePage() {
@@ -18,13 +31,19 @@ export function AcademicSchedulePage() {
   const { save, remove } = useEntityActions();
 
   const [tab, setTab] = useState<'jadwal' | 'kalender'>('jadwal');
-  const [viewMode, setViewMode] = useState<'mingguan' | 'harian' | 'bulanan'>('mingguan');
-  const [selectedDay, setSelectedDay] = useState<number>(() => {
-    const d = new Date().getDay();
-    return d === 0 ? 7 : d;
-  });
+  const [viewMode, setViewMode] = useState<'harian' | 'mingguan' | 'bulanan'>('harian');
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [selectedDayOverride, setSelectedDayOverride] = useState<number | null>(null);
   const [selectedTerm, setSelectedTerm] = useState<string>('');
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const todayDayNum = getTodayDayNum(now);
+  const selectedDay = selectedDayOverride ?? todayDayNum;
 
   // Schedule modal
   const [schedModal, setSchedModal] = useState(false);
@@ -74,13 +93,27 @@ export function AcademicSchedulePage() {
     );
   }, [schedules, courseMap]);
 
+  const currentRealTerm = useMemo(
+    () => resolveCurrentScheduleTerm(termOptions, agendas, profiles[0]?.activeSemester, now),
+    [termOptions, agendas, profiles, now],
+  );
+
   const effectiveSelectedTerm = useMemo(() => {
     if (selectedTerm === 'all') return 'all';
     if (selectedTerm && termOptions.some((t) => t.key === selectedTerm)) return selectedTerm;
-    const activeSem = profiles[0]?.activeSemester;
-    const activeOpt = activeSem ? termOptions.find((t) => t.semester === activeSem) : undefined;
-    return activeOpt?.key ?? termOptions[termOptions.length - 1]?.key ?? 'all';
-  }, [selectedTerm, termOptions, profiles]);
+    return currentRealTerm?.key ?? 'all';
+  }, [selectedTerm, termOptions, currentRealTerm]);
+
+  const isViewingTodayAndCurrentTerm =
+    viewMode === 'harian' &&
+    selectedDay === todayDayNum &&
+    (currentRealTerm ? effectiveSelectedTerm === currentRealTerm.key : true);
+
+  const resetToRealtimeToday = () => {
+    setViewMode('harian');
+    setSelectedDayOverride(null);
+    setSelectedTerm('');
+  };
 
   const visibleSchedules = useMemo(() => {
     if (effectiveSelectedTerm === 'all') return schedules;
@@ -88,6 +121,38 @@ export function AcademicSchedulePage() {
   }, [schedules, courseMap, effectiveSelectedTerm]);
 
   const conflictIds = useMemo(() => detectScheduleConflicts(visibleSchedules, courseMap), [visibleSchedules, courseMap]);
+
+  const todayCurrentTermSchedules = useMemo(() => {
+    const termKey = currentRealTerm?.key;
+    return schedules
+      .filter((s) => {
+        if (s.dayOfWeek !== todayDayNum) return false;
+        if (!termKey) return true;
+        return resolveScheduleTerm(s, courseMap).key === termKey;
+      })
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }, [schedules, courseMap, currentRealTerm, todayDayNum]);
+
+  const liveTodaySummary = useMemo(() => {
+    if (todayCurrentTermSchedules.length === 0) {
+      return 'Tidak ada jadwal kuliah hari ini.';
+    }
+    for (const s of todayCurrentTermSchedules) {
+      const st = getScheduleLiveStatus(s, now);
+      if (st?.state === 'live') {
+        return `Sedang berlangsung: ${s.courseName} (${st.detail})`;
+      }
+    }
+    for (const s of todayCurrentTermSchedules) {
+      const st = getScheduleLiveStatus(s, now);
+      if (st?.state === 'upcoming') {
+        return `Berikutnya: ${s.courseName} jam ${s.startTime} (${st.detail})`;
+      }
+    }
+    return `Semua ${todayCurrentTermSchedules.length} mata kuliah hari ini sudah selesai.`;
+  }, [todayCurrentTermSchedules, now]);
+
+  const todayTheme = getDayCardTheme(todayDayNum);
 
   const openNewSched = () => {
     const activeSem = profiles[0]?.activeSemester ?? 1;
@@ -303,6 +368,30 @@ export function AcademicSchedulePage() {
 
       {tab === 'jadwal' && (
         <>
+          <Card className={`overflow-hidden ${todayTheme.dayCard}`}>
+            <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className={todayTheme.dayCountBadge}>
+                    <Clock className="h-3 w-3 mr-1" /> Realtime • {formatTimeWib(now)} WIB
+                  </Badge>
+                  {currentRealTerm && (
+                    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getSemesterBadgeClass(currentRealTerm.semester)}`}>
+                      Semester Ini: {currentRealTerm.label}
+                    </span>
+                  )}
+                </div>
+                <p className={`text-sm font-bold ${todayTheme.dayTitle}`}>{formatFullDateId(now)}</p>
+                <p className="text-xs text-muted-foreground swipe-x">{liveTodaySummary}</p>
+              </div>
+              {!isViewingTodayAndCurrentTerm && (
+                <Button size="sm" onClick={resetToRealtimeToday} className="shrink-0">
+                  Kembali ke Hari Ini
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+
           {conflictIds.size > 0 && (
             <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs flex items-center gap-2 text-destructive">
               <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -322,6 +411,7 @@ export function AcademicSchedulePage() {
               </Button>
               {termOptions.map((term) => {
                 const isActive = effectiveSelectedTerm === term.key;
+                const isCurrentTerm = currentRealTerm?.key === term.key;
                 return (
                   <button
                     key={term.key}
@@ -333,7 +423,7 @@ export function AcademicSchedulePage() {
                         : `${getSemesterBadgeClass(term.semester)} hover:opacity-90`
                     }`}
                   >
-                    <span>{term.label}</span>
+                    <span>{isCurrentTerm ? `${term.label} (Aktif)` : term.label}</span>
                     <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-background/70 text-foreground'}`}>
                       {term.count}
                     </span>
@@ -345,18 +435,36 @@ export function AcademicSchedulePage() {
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-1.5">
-              {(['mingguan', 'harian', 'bulanan'] as const).map((m) => (
+              {(['harian', 'mingguan', 'bulanan'] as const).map((m) => (
                 <Button key={m} size="sm" variant={viewMode === m ? 'default' : 'outline'} onClick={() => setViewMode(m)}>
-                  {m === 'mingguan' ? 'Mingguan' : m === 'harian' ? 'Harian' : 'Daftar Semua'}
+                  {m === 'harian' ? 'Hari Ini' : m === 'mingguan' ? 'Mingguan' : 'Daftar Semua'}
                 </Button>
               ))}
             </div>
             {viewMode === 'harian' && (
-              <Select className="w-36" value={String(selectedDay)} onChange={(e) => setSelectedDay(Number(e.target.value))}>
-                {Object.entries(DAY_NAMES).map(([k, label]) => (
-                  <option key={k} value={k}>{label}</option>
-                ))}
-              </Select>
+              <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
+                {[1, 2, 3, 4, 5, 6, 7]
+                  .filter((d) => d <= 5 || visibleSchedules.some((s) => s.dayOfWeek === d) || d === todayDayNum)
+                  .map((dayNum) => {
+                    const isSelected = selectedDay === dayNum;
+                    const isRealToday = dayNum === todayDayNum;
+                    const dayTheme = getDayCardTheme(dayNum);
+                    return (
+                      <button
+                        key={dayNum}
+                        type="button"
+                        onClick={() => setSelectedDayOverride(dayNum === todayDayNum ? null : dayNum)}
+                        className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all ${
+                          isSelected
+                            ? `${dayTheme.dayCountBadge} shadow-xs`
+                            : 'bg-background hover:bg-muted/60 text-muted-foreground'
+                        }`}
+                      >
+                        {isRealToday ? `Hari Ini (${DAY_NAMES[dayNum]})` : DAY_NAMES[dayNum]}
+                      </button>
+                    );
+                  })}
+              </div>
             )}
           </div>
 
@@ -378,8 +486,9 @@ export function AcademicSchedulePage() {
                       className={`overflow-hidden transition-all ${dayList.length > 0 ? theme.dayCard : 'opacity-65 border-dashed'}`}
                     >
                       <CardHeader className={`py-3 px-4 flex flex-row items-center justify-between ${dayList.length > 0 ? theme.dayHeader : 'border-b bg-muted/30'}`}>
-                        <CardTitle className={`text-sm font-bold tracking-tight ${dayList.length > 0 ? theme.dayTitle : 'text-muted-foreground'}`}>
-                          {DAY_NAMES[dayNum]}
+                        <CardTitle className={`text-sm font-bold tracking-tight flex items-center gap-1.5 ${dayList.length > 0 ? theme.dayTitle : 'text-muted-foreground'}`}>
+                          <span>{DAY_NAMES[dayNum]}</span>
+                          {dayNum === todayDayNum && <Badge variant="outline" className="text-[10px] px-1.5 py-0">Hari Ini</Badge>}
                         </CardTitle>
                         <Badge className={dayList.length > 0 ? theme.dayCountBadge : 'bg-muted text-muted-foreground border-transparent'}>
                           {dayList.length} MK
@@ -467,19 +576,46 @@ export function AcademicSchedulePage() {
                   );
                 })}
             </div>
-          ) : (
-            <div className="space-y-2.5">
-              {visibleSchedules
-                .filter((s) => (viewMode === 'harian' ? s.dayOfWeek === selectedDay : true))
-                .sort((a, b) => {
-                  const ta = resolveScheduleTerm(a, courseMap);
-                  const tb = resolveScheduleTerm(b, courseMap);
-                  return ta.semester - tb.semester || a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime);
-                })
-                .map((s) => {
+          ) : (() => {
+            const listItems = visibleSchedules
+              .filter((s) => (viewMode === 'harian' ? s.dayOfWeek === selectedDay : true))
+              .sort((a, b) => {
+                const ta = resolveScheduleTerm(a, courseMap);
+                const tb = resolveScheduleTerm(b, courseMap);
+                return ta.semester - tb.semester || a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime);
+              });
+
+            if (listItems.length === 0) {
+              return (
+                <Card className={getDayCardTheme(selectedDay).dayCard}>
+                  <CardContent className="py-10 text-center space-y-3">
+                    <p className="text-sm font-medium">
+                      Tidak ada jadwal kuliah untuk {viewMode === 'harian' ? `hari ${DAY_NAMES[selectedDay]}` : 'periode ini'}.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {currentRealTerm ? `Periode aktif: ${currentRealTerm.label}` : 'Tambahkan jadwal baru atau buka tampilan mingguan.'}
+                    </p>
+                    <div className="flex justify-center gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setViewMode('mingguan')}>
+                        Lihat Jadwal Mingguan
+                      </Button>
+                      <Button size="sm" onClick={openNewSched}>
+                        <Plus className="h-4 w-4" /> Tambah Jadwal
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            }
+
+            return (
+              <div className="space-y-2.5">
+                {listItems.map((s) => {
                   const isConflict = conflictIds.has(s.id);
                   const term = resolveScheduleTerm(s, courseMap);
                   const theme = getDayCardTheme(s.dayOfWeek);
+                  const isCurrentTermRow = !currentRealTerm || term.key === currentRealTerm.key;
+                  const live = isCurrentTermRow ? getScheduleLiveStatus(s, now) : null;
                   return (
                     <Card key={s.id} className={isConflict ? 'border-destructive border-l-4 border-l-destructive bg-destructive/5' : theme.itemCard}>
                       <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -489,6 +625,11 @@ export function AcademicSchedulePage() {
                             <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${theme.timePill}`}>
                               <Clock className="h-3 w-3" /> {s.startTime} – {s.endTime}
                             </span>
+                            {live && (
+                              <Badge variant={live.state === 'live' ? 'success' : live.state === 'upcoming' ? 'default' : 'secondary'}>
+                                {live.state === 'live' ? `● ${live.label} (${live.detail})` : `${live.label} • ${live.detail}`}
+                              </Badge>
+                            )}
                             <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getSemesterBadgeClass(term.semester)}`}>
                               {term.label}
                             </span>
@@ -502,6 +643,16 @@ export function AcademicSchedulePage() {
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
+                          {s.onlineLink && (
+                            <a
+                              href={s.onlineLink}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs text-primary hover:bg-muted"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" /> Online
+                            </a>
+                          )}
                           <Button size="sm" variant="outline" onClick={() => void syncScheduleToMainCalendar(s)}>
                             <BellRing className="h-3.5 w-3.5" /> Sinkron & Pengingat
                           </Button>
@@ -513,8 +664,9 @@ export function AcademicSchedulePage() {
                     </Card>
                   );
                 })}
-            </div>
-          )}
+              </div>
+            );
+          })()}
         </>
       )}
 

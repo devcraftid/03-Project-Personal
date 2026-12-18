@@ -1,4 +1,5 @@
 import type {
+  AcademicAgendaEntity,
   AcademicAttachment,
   CourseEntity,
   CourseScheduleEntity,
@@ -293,6 +294,124 @@ export function resolveScheduleTerm(
 function toMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map((n) => Number(n) || 0);
   return h * 60 + m;
+}
+
+export interface ScheduleLiveStatus {
+  state: 'live' | 'upcoming' | 'done';
+  label: string;
+  detail: string;
+}
+
+export function getTodayDayNum(now = new Date()): number {
+  const d = now.getDay();
+  return d === 0 ? 7 : d;
+}
+
+export function formatTimeWib(now = new Date()): string {
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function formatFullDateId(now = new Date()): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(now);
+}
+
+function getAcademicTermParityForDate(now: Date): { academicYear: string; isOdd: boolean } {
+  const year = now.getFullYear();
+  const month = now.getMonth(); // 0 = Jan .. 11 = Dec
+  if (month >= 7) {
+    return { academicYear: `${year}/${year + 1}`, isOdd: true };
+  }
+  if (month === 0) {
+    return { academicYear: `${year - 1}/${year}`, isOdd: true };
+  }
+  return { academicYear: `${year - 1}/${year}`, isOdd: false };
+}
+
+export function resolveCurrentScheduleTerm<T extends ScheduleTermInfo>(
+  termOptions: T[],
+  agendas: Array<Pick<AcademicAgendaEntity, 'semester' | 'startDate' | 'endDate'>>,
+  profileActiveSemester?: number,
+  now = new Date(),
+): T | null {
+  if (termOptions.length === 0) return null;
+
+  const nowTs = now.getTime();
+  const semRanges = new Map<number, { minStart: number; maxEnd: number }>();
+  for (const ag of agendas) {
+    if (!ag.semester) continue;
+    const startTs = new Date(ag.startDate).getTime();
+    const endTs = new Date(ag.endDate || ag.startDate).getTime();
+    if (Number.isNaN(startTs) || Number.isNaN(endTs)) continue;
+    const prev = semRanges.get(ag.semester);
+    if (prev) {
+      prev.minStart = Math.min(prev.minStart, startTs);
+      prev.maxEnd = Math.max(prev.maxEnd, endTs);
+    } else {
+      semRanges.set(ag.semester, { minStart: startTs, maxEnd: endTs });
+    }
+  }
+
+  for (const opt of termOptions) {
+    const range = semRanges.get(opt.semester);
+    if (range && nowTs >= range.minStart - 86400000 && nowTs <= range.maxEnd + 86400000) {
+      return opt;
+    }
+  }
+
+  const candidate = getAcademicTermParityForDate(now);
+  const byCalendar = termOptions.find(
+    (opt) =>
+      opt.academicYear === candidate.academicYear &&
+      (opt.semester % 2 === 1) === candidate.isOdd,
+  );
+  if (byCalendar) return byCalendar;
+
+  if (profileActiveSemester) {
+    const byProfile = termOptions.find((opt) => opt.semester === profileActiveSemester);
+    if (byProfile) return byProfile;
+  }
+
+  return termOptions[termOptions.length - 1];
+}
+
+export function getScheduleLiveStatus(
+  s: Pick<CourseScheduleEntity, 'dayOfWeek' | 'startTime' | 'endTime'>,
+  now = new Date(),
+): ScheduleLiveStatus | null {
+  if (s.dayOfWeek !== getTodayDayNum(now)) return null;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const startMin = toMinutes(s.startTime);
+  const endMin = toMinutes(s.endTime);
+
+  if (nowMin >= startMin && nowMin < endMin) {
+    return {
+      state: 'live',
+      label: 'Sedang Berlangsung',
+      detail: `Sisa ${endMin - nowMin} mnt`,
+    };
+  }
+  if (nowMin < startMin) {
+    const diff = startMin - nowMin;
+    const h = Math.floor(diff / 60);
+    const m = diff % 60;
+    return {
+      state: 'upcoming',
+      label: 'Akan Datang',
+      detail: h > 0 ? `Mulai ${h}j ${m}m lagi` : `Mulai ${m} mnt lagi`,
+    };
+  }
+  return {
+    state: 'done',
+    label: 'Sudah Selesai',
+    detail: 'Selesai',
+  };
 }
 
 export function detectScheduleConflicts(
