@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type {
   ActivityLogEntity,
   BackupBundle,
@@ -6,27 +7,23 @@ import type {
   UserProfile,
 } from '@mylife/shared';
 
-const DEFAULT_API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
-const API_URL_OVERRIDE_KEY = 'mylife_api_url_override';
+const ENV_API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
+const LOCAL_DEV_LAN_API = 'http://192.168.1.7:4000/api';
 
 export function getApiBaseUrl(): string {
-  if (typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem(API_URL_OVERRIDE_KEY);
-    if (saved && saved.trim()) {
-      return saved.trim().replace(/\/$/, '');
+  if (Capacitor.isNativePlatform()) {
+    if (ENV_API_BASE && !ENV_API_BASE.startsWith('/') && !ENV_API_BASE.includes('localhost')) {
+      return ENV_API_BASE;
     }
+    return LOCAL_DEV_LAN_API;
   }
-  return DEFAULT_API_BASE;
-}
-
-export function setApiBaseUrl(url: string) {
-  if (typeof localStorage === 'undefined') return;
-  const trimmed = url.trim().replace(/\/$/, '');
-  if (!trimmed) {
-    localStorage.removeItem(API_URL_OVERRIDE_KEY);
-  } else {
-    localStorage.setItem(API_URL_OVERRIDE_KEY, trimmed);
+  if (ENV_API_BASE) {
+    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && ENV_API_BASE.includes('localhost')) {
+      return '/api';
+    }
+    return ENV_API_BASE;
   }
+  return '/api';
 }
 
 const ACCESS_KEY = 'mylife_access_token';
@@ -118,10 +115,18 @@ export async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${accessToken}`);
   }
 
-  const res = await fetch(`${getApiBaseUrl()}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${getApiBaseUrl()}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      'Tidak dapat terhubung ke server backend. Pastikan server API sedang berjalan dan perangkat berada di jaringan yang terhubung.',
+    );
+  }
 
   if (res.status === 401 && retryOn401) {
     const newToken = await refreshAccessToken();
@@ -130,14 +135,24 @@ export async function apiRequest<T>(
     }
   }
 
+  const contentType = res.headers.get('content-type') || '';
   if (!res.ok) {
     let errBody: { message?: string; details?: unknown } = {};
-    try {
-      errBody = await res.json();
-    } catch {
-      // ignore
+    if (contentType.includes('application/json')) {
+      try {
+        errBody = await res.json();
+      } catch {
+        // ignore
+      }
     }
-    throw new ApiError(res.status, errBody.message || `Request failed (${res.status})`, errBody.details);
+    throw new ApiError(res.status, errBody.message || `Permintaan gagal (${res.status})`, errBody.details);
+  }
+
+  if (!contentType.includes('application/json')) {
+    throw new ApiError(
+      502,
+      'Respons server bukan JSON. Pastikan URL API backend mengarah ke server MyLife API.',
+    );
   }
 
   return (await res.json()) as T;

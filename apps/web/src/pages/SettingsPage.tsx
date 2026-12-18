@@ -10,7 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSync } from '@/contexts/SyncContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { db } from '@/db/dexie';
-import { authApi, getApiBaseUrl, setApiBaseUrl, setStoredAuth } from '@/lib/api';
+import { authApi, setStoredAuth } from '@/lib/api';
 import {
   isSoundEnabled,
   playNotificationSound,
@@ -29,7 +29,6 @@ export function SettingsPage() {
   const [name, setName] = useState(user?.name || '');
   const [currency, setCurrency] = useState(user?.currency || 'IDR');
   const [timezone, setTimezone] = useState(user?.timezone || 'Asia/Jakarta');
-  const [apiUrl, setApiUrl] = useState(() => getApiBaseUrl());
   const [soundOn, setSoundOn] = useState<boolean>(() =>
     user?.settings?.soundEnabled !== undefined ? user.settings.soundEnabled : isSoundEnabled(),
   );
@@ -60,7 +59,6 @@ export function SettingsPage() {
     e.preventDefault();
     setMsg(null);
     setSoundEnabled(soundOn);
-    setApiBaseUrl(apiUrl);
     await updateProfile({
       name,
       currency,
@@ -136,14 +134,6 @@ export function SettingsPage() {
               <div className="space-y-1.5">
                 <Label>Timezone</Label>
                 <Input value={timezone} onChange={(e) => setTimezone(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>URL Server Backend API (Mobile APK / Web)</Label>
-                <Input
-                  value={apiUrl}
-                  onChange={(e) => setApiUrl(e.target.value)}
-                  placeholder="http://192.168.1.10:4000/api"
-                />
               </div>
               <div className="rounded-xl border p-3 space-y-3">
                 <div className="flex items-center justify-between gap-2">

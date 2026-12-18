@@ -6,8 +6,8 @@ async function bootstrap() {
   await initDatabase();
   const app = createApp();
 
-  const server = app.listen(env.port, () => {
-    console.log(`[MyLife API] Listening on http://localhost:${env.port} (DB driver: ${getDbDriver()})`);
+  const server = app.listen(env.port, '0.0.0.0', () => {
+    console.log(`[MyLife API] Listening on http://0.0.0.0:${env.port} (DB driver: ${getDbDriver()})`);
   });
 
   const shutdown = async () => {
