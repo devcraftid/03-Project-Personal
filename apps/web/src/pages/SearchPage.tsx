@@ -1,0 +1,134 @@
+import type { SyncableEntityType } from '@mylife/shared';
+import { Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { useAuth } from '@/contexts/AuthContext';
+import { db } from '@/db/dexie';
+import { formatDateTime } from '@/lib/utils';
+
+const MODULE_MAP: { type: SyncableEntityType; label: string; route: string }[] = [
+  { type: 'tasks', label: 'Tasks', route: '/tasks' },
+  { type: 'calendarEvents', label: 'Calendar', route: '/calendar' },
+  { type: 'notes', label: 'Notes', route: '/notes' },
+  { type: 'reminders', label: 'Reminders', route: '/reminders' },
+  { type: 'projects', label: 'Projects', route: '/projects' },
+  { type: 'goals', label: 'Goals', route: '/goals' },
+  { type: 'habits', label: 'Habits', route: '/goals' },
+  { type: 'financeAccounts', label: 'Finance Account', route: '/finance' },
+  { type: 'financeTransactions', label: 'Transaction', route: '/finance' },
+  { type: 'documents', label: 'Documents', route: '/documents' },
+  { type: 'waitingItems', label: 'Waiting List', route: '/waiting' },
+  { type: 'followUps', label: 'Follow Up', route: '/follow-ups' },
+];
+
+export function SearchPage() {
+  const { user } = useAuth();
+  const [query, setQuery] = useState('');
+  const [moduleFilter, setModuleFilter] = useState('all');
+  const [items, setItems] = useState<
+    Array<{ id: string; type: string; label: string; route: string; title: string; body: string; updatedAt: string; isArchived: boolean }>
+  >([]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const load = async () => {
+      const collected: typeof items = [];
+      for (const m of MODULE_MAP) {
+        const rows = await db.getEntityTable(m.type).where('userId').equals(user.id).toArray();
+        for (const r of rows) {
+          if (r.deletedAt) continue;
+          collected.push({
+            id: r.id,
+            type: m.type,
+            label: m.label,
+            route: r.isArchived ? '/archive' : m.route,
+            title: String(r.title || r.name || r.category || 'Item'),
+            body: String(r.description || r.content || r.notes || r.waitingFor || r.contactName || ''),
+            updatedAt: r.updatedAt,
+            isArchived: Boolean(r.isArchived),
+          });
+        }
+      }
+      collected.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      if (active) setItems(collected);
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((item) => {
+      if (moduleFilter !== 'all' && item.type !== moduleFilter) return false;
+      if (!q) return true;
+      return `${item.title} ${item.body} ${item.label}`.toLowerCase().includes(q);
+    });
+  }, [items, query, moduleFilter]);
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Global Search</h1>
+        <p className="text-sm text-muted-foreground">Instant full-text search across all your offline and synced data.</p>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="h-4 w-4 absolute left-3 top-2.5 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder="Search anything..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <select
+          value={moduleFilter}
+          onChange={(e) => setModuleFilter(e.target.value)}
+          className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+        >
+          <option value="all">All Modules</option>
+          {MODULE_MAP.map((m) => (
+            <option key={m.type} value={m.type}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-2">
+        {filtered.length === 0 ? (
+          <Card>
+            <CardContent className="py-10 text-center text-sm text-muted-foreground">
+              No matching records found.
+            </CardContent>
+          </Card>
+        ) : (
+          filtered.slice(0, 60).map((item) => (
+            <Link key={`${item.type}-${item.id}`} to={item.route} className="block">
+              <Card className="hover:border-primary/50 transition-colors">
+                <CardContent className="p-4 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm truncate">{item.title}</p>
+                    {item.body && <p className="text-xs text-muted-foreground truncate mt-0.5">{item.body}</p>}
+                    <p className="text-[11px] text-muted-foreground mt-1">{formatDateTime(item.updatedAt)}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {item.isArchived && <Badge variant="warning">Archived</Badge>}
+                    <Badge variant="secondary">{item.label}</Badge>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
