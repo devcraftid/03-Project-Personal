@@ -47,7 +47,7 @@ export function ActivityPage() {
           <h1 className="text-2xl font-bold tracking-tight">Riwayat Aktivitas</h1>
           <p className="text-sm text-muted-foreground">Log audit lengkap untuk pembuatan, perubahan, arsip, dan cadangan data.</p>
         </div>
-        <Select className="w-44" value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
+        <Select className="w-full sm:w-44" value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
           <option value="all">Semua Aktivitas</option>
           <option value="create">Dibuat</option>
           <option value="update">Diperbarui</option>

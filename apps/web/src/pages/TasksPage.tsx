@@ -182,8 +182,8 @@ export function TasksPage() {
               const proj = t.projectId ? projectMap.get(t.projectId) : null;
               return (
                 <Card key={t.id} className="hover:border-primary/40 transition-colors">
-                  <CardContent className="p-4 flex items-center justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
+                  <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
                       <button
                         type="button"
                         onClick={() => void toggleDone(t)}
@@ -196,8 +196,8 @@ export function TasksPage() {
                           <Circle className="h-5 w-5 text-muted-foreground" />
                         )}
                       </button>
-                      <div className="min-w-0 cursor-pointer" onClick={() => openEdit(t)}>
-                        <p className={`text-sm font-semibold ${t.status === 'done' ? 'line-through text-muted-foreground' : ''}`}>
+                      <div className="min-w-0 flex-1 cursor-pointer" onClick={() => openEdit(t)}>
+                        <p className={`text-sm font-semibold swipe-x ${t.status === 'done' ? 'line-through text-muted-foreground' : ''}`}>
                           {t.title}
                         </p>
                         {t.description && (
@@ -230,7 +230,7 @@ export function TasksPage() {
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1 self-end sm:self-auto shrink-0">
                       <Button
                         size="icon"
                         variant="ghost"
@@ -268,8 +268,8 @@ export function TasksPage() {
                   {colItems.map((t) => (
                     <Card key={t.id} className="cursor-pointer hover:border-primary/40" onClick={() => openEdit(t)}>
                       <CardContent className="p-3 space-y-2">
-                        <p className="text-sm font-medium">{t.title}</p>
-                        <div className="flex items-center justify-between text-xs">
+                        <p className="text-sm font-medium swipe-x">{t.title}</p>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
                           <Badge variant={t.priority === 'urgent' ? 'destructive' : 'secondary'}>
                             {PRIORITY_LABEL[t.priority]}
                           </Badge>

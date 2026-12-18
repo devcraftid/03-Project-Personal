@@ -164,8 +164,8 @@ export function StudentProfilePage() {
                     </span>
                   )}
                 </div>
-                <div>
-                  <h2 className="text-lg font-bold">{current.fullName}</h2>
+                <div className="min-w-0 w-full">
+                  <h2 className="text-lg font-bold swipe-x">{current.fullName}</h2>
                   <p className="text-xs text-muted-foreground mt-0.5">{current.nim || 'NIM belum diisi'}</p>
                   <div className="flex flex-wrap justify-center gap-1.5 mt-2">
                     <Badge variant="outline" className="capitalize">{current.studentStatus}</Badge>
@@ -204,19 +204,19 @@ export function StudentProfilePage() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <div className="grid sm:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Universitas</p><p className="font-semibold mt-0.5">{current.university || '—'}</p></div>
-                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Fakultas / Program Studi</p><p className="font-semibold mt-0.5">{[current.faculty, current.studyProgram].filter(Boolean).join(' • ') || '—'}</p></div>
-                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Jenjang & Tahun Masuk</p><p className="font-semibold mt-0.5">{current.degreeLevel} • Angkatan {current.entryYear}</p></div>
-                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Target Kelulusan</p><p className="font-semibold mt-0.5">Tahun {current.targetGraduationYear} ({current.targetCredits} SKS)</p></div>
-                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Email Mahasiswa</p><p className="font-semibold mt-0.5">{current.studentEmail || '—'}</p></div>
-                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Nomor WhatsApp</p><p className="font-semibold mt-0.5">{current.whatsapp || '—'}</p></div>
-                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Dosen Pembimbing Akademik (PA)</p><p className="font-semibold mt-0.5">{current.academicAdvisor || '—'}</p></div>
-                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Dosen Pembimbing Skripsi</p><p className="font-semibold mt-0.5">{current.thesisAdvisor || '—'}</p></div>
+                <div className="rounded-xl border p-3 min-w-0"><p className="text-muted-foreground">Universitas</p><p className="font-semibold mt-0.5 swipe-x">{current.university || '—'}</p></div>
+                <div className="rounded-xl border p-3 min-w-0"><p className="text-muted-foreground">Fakultas / Program Studi</p><p className="font-semibold mt-0.5 swipe-x">{[current.faculty, current.studyProgram].filter(Boolean).join(' • ') || '—'}</p></div>
+                <div className="rounded-xl border p-3 min-w-0"><p className="text-muted-foreground">Jenjang & Tahun Masuk</p><p className="font-semibold mt-0.5">{current.degreeLevel} • Angkatan {current.entryYear}</p></div>
+                <div className="rounded-xl border p-3 min-w-0"><p className="text-muted-foreground">Target Kelulusan</p><p className="font-semibold mt-0.5">Tahun {current.targetGraduationYear} ({current.targetCredits} SKS)</p></div>
+                <div className="rounded-xl border p-3 min-w-0"><p className="text-muted-foreground">Email Mahasiswa</p><p className="font-semibold mt-0.5 swipe-x">{current.studentEmail || '—'}</p></div>
+                <div className="rounded-xl border p-3 min-w-0"><p className="text-muted-foreground">Nomor WhatsApp</p><p className="font-semibold mt-0.5 swipe-x">{current.whatsapp || '—'}</p></div>
+                <div className="rounded-xl border p-3 min-w-0"><p className="text-muted-foreground">Dosen Pembimbing Akademik (PA)</p><p className="font-semibold mt-0.5 swipe-x">{current.academicAdvisor || '—'}</p></div>
+                <div className="rounded-xl border p-3 min-w-0"><p className="text-muted-foreground">Dosen Pembimbing Skripsi</p><p className="font-semibold mt-0.5 swipe-x">{current.thesisAdvisor || '—'}</p></div>
               </div>
               {current.campusContact && (
-                <div className="rounded-xl border p-3 text-xs">
+                <div className="rounded-xl border p-3 text-xs min-w-0">
                   <p className="text-muted-foreground mb-1">Informasi Kontak Kampus / TU</p>
-                  <p className="whitespace-pre-wrap">{current.campusContact}</p>
+                  <p className="whitespace-pre-wrap break-words">{current.campusContact}</p>
                 </div>
               )}
             </CardContent>

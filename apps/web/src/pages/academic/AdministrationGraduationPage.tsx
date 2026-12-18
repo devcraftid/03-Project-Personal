@@ -162,18 +162,18 @@ export function AdministrationGraduationPage() {
             uktRecords.map((r) => (
               <Card key={r.id}>
                 <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="cursor-pointer" onClick={() => openEdit(r)}>
-                    <div className="flex items-center gap-2">
-                      <CreditCard className="h-4 w-4 text-primary" />
-                      <span className="font-semibold text-sm">{r.title}</span>
+                  <div className="cursor-pointer min-w-0 flex-1" onClick={() => openEdit(r)}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CreditCard className="h-4 w-4 text-primary shrink-0" />
+                      <span className="font-semibold text-sm swipe-x min-w-0">{r.title}</span>
                       <Badge variant="outline">Sem {r.semester}</Badge>
                       <Badge variant={r.status === 'lunas' ? 'success' : 'warning'}>{r.status}</Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1 break-words">
                       Nominal: <strong>{formatCurrency(r.amount, 'IDR')}</strong> • Batas: {r.dueDate ? formatDate(r.dueDate) : '-'} {r.paidAt ? `• Dibayar: ${formatDate(r.paidAt)}` : ''}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
                     {r.status !== 'lunas' && (
                       <Button size="sm" variant="outline" onClick={() => void save('academicAdminRecords', { ...r, status: 'lunas', paidAt: new Date().toISOString() })}>
                         Tandai Lunas
@@ -198,23 +198,23 @@ export function AdministrationGraduationPage() {
             letterRecords.map((r) => (
               <Card key={r.id}>
                 <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="cursor-pointer space-y-1" onClick={() => openEdit(r)}>
-                    <div className="flex items-center gap-2">
-                      <FileBadge className="h-4 w-4 text-primary" />
-                      <span className="font-semibold text-sm">{r.title}</span>
+                  <div className="cursor-pointer min-w-0 flex-1 space-y-1" onClick={() => openEdit(r)}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <FileBadge className="h-4 w-4 text-primary shrink-0" />
+                      <span className="font-semibold text-sm swipe-x min-w-0">{r.title}</span>
                       <Badge variant="secondary">{r.letterType.replace(/_/g, ' ')}</Badge>
                       <Badge variant={r.status === 'selesai' ? 'success' : 'warning'}>{r.status}</Badge>
                     </div>
-                    {r.notes && <p className="text-xs text-muted-foreground">{r.notes}</p>}
+                    {r.notes && <p className="text-xs text-muted-foreground break-words">{r.notes}</p>}
                     <div className="flex flex-wrap gap-1.5">
                       {(r.attachments || []).map((att) => (
-                        <button key={att.id} type="button" onClick={(e) => { e.stopPropagation(); downloadAttachment(att); }} className="inline-flex items-center gap-1 text-[11px] text-primary border rounded px-2 py-0.5 hover:underline">
-                          <Download className="h-3 w-3" /> {att.name}
+                        <button key={att.id} type="button" onClick={(e) => { e.stopPropagation(); downloadAttachment(att); }} className="inline-flex items-center gap-1 text-[11px] text-primary border rounded px-2 py-0.5 hover:underline max-w-full truncate">
+                          <Download className="h-3 w-3 shrink-0" /> {att.name}
                         </button>
                       ))}
                     </div>
                   </div>
-                  <Button size="icon" variant="ghost" onClick={() => void remove('academicAdminRecords', r.id)}>
+                  <Button size="icon" variant="ghost" className="shrink-0 self-end sm:self-auto" onClick={() => void remove('academicAdminRecords', r.id)}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </CardContent>
@@ -267,9 +267,9 @@ export function AdministrationGraduationPage() {
           ) : (
             gradRecords.map((r) => (
               <Card key={r.id}>
-                <CardHeader className="pb-2 flex flex-row items-center justify-between">
-                  <CardTitle className="text-base cursor-pointer" onClick={() => openEdit(r)}>{r.title}</CardTitle>
-                  <Button size="icon" variant="ghost" onClick={() => void remove('academicAdminRecords', r.id)}>
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
+                  <CardTitle className="text-base cursor-pointer swipe-x min-w-0 flex-1" onClick={() => openEdit(r)}>{r.title}</CardTitle>
+                  <Button size="icon" variant="ghost" className="shrink-0" onClick={() => void remove('academicAdminRecords', r.id)}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </CardHeader>

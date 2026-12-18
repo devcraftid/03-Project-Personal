@@ -129,11 +129,11 @@ export function WaitingPage() {
             return (
             <Card key={item.id}>
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-3 cursor-pointer" onClick={() => openEdit(item)}>
+                <div className="flex items-start gap-3 cursor-pointer min-w-0 flex-1" onClick={() => openEdit(item)}>
                   <Clock className="h-5 w-5 text-indigo-500 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-sm">{item.title}</p>
-                    <p className="text-xs text-muted-foreground">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm swipe-x">{item.title}</p>
+                    <p className="text-xs text-muted-foreground break-words">
                       Menunggu dari <strong>{item.waitingFor}</strong>
                       {item.contactInfo ? ` (${item.contactInfo})` : ''}
                     </p>
@@ -155,7 +155,7 @@ export function WaitingPage() {
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {item.status === 'waiting' && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => void createFollowUp(item)}>

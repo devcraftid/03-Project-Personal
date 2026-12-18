@@ -134,14 +134,14 @@ export function ScholarshipsAchievementsPage() {
             <Card key={item.id}>
               <CardContent className="p-4 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="cursor-pointer" onClick={() => openEdit(item)}>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Award className="h-4 w-4 text-amber-500" />
-                      <span className="font-semibold text-sm">{item.title}</span>
+                  <div className="cursor-pointer min-w-0 flex-1" onClick={() => openEdit(item)}>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Award className="h-4 w-4 text-amber-500 shrink-0" />
+                      <span className="font-semibold text-sm swipe-x min-w-0">{item.title}</span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">{item.organizer || 'Penyelenggara -'}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 swipe-x">{item.organizer || 'Penyelenggara -'}</p>
                   </div>
-                  <Button size="icon" variant="ghost" onClick={() => void remove('scholarshipsAchievements', item.id)}>
+                  <Button size="icon" variant="ghost" className="shrink-0" onClick={() => void remove('scholarshipsAchievements', item.id)}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>

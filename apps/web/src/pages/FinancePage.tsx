@@ -650,9 +650,9 @@ export function FinancePage() {
             </Card>
 
             <Card className="lg:col-span-2">
-              <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardHeader className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-base">Riwayat Transaksi</CardTitle>
-                <Select className="w-36" value={txFilter} onChange={(e) => setTxFilter(e.target.value as 'all' | TransactionType)}>
+                <Select className="w-full sm:w-40" value={txFilter} onChange={(e) => setTxFilter(e.target.value as 'all' | TransactionType)}>
                   <option value="all">Semua Jenis</option>
                   <option value="income">Pemasukan</option>
                   <option value="expense">Pengeluaran</option>

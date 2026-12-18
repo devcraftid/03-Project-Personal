@@ -118,9 +118,9 @@ export function ReportsPage() {
             ) : (
               financeByCategory.slice(0, 6).map((row) => (
                 <div key={row.category} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span>{row.category}</span>
-                    <span className="font-semibold">{formatCurrency(row.total, currency)}</span>
+                  <div className="flex justify-between gap-2 text-xs">
+                    <span className="swipe-x min-w-0">{row.category}</span>
+                    <span className="font-semibold shrink-0">{formatCurrency(row.total, currency)}</span>
                   </div>
                   <div className="h-2.5 rounded-full bg-muted overflow-hidden">
                     <div className="h-full rounded-full bg-primary" style={{ width: `${row.pct}%` }} />
@@ -143,9 +143,9 @@ export function ReportsPage() {
                 const pct = g.targetValue > 0 ? Math.min(100, Math.round((g.currentValue / g.targetValue) * 100)) : 0;
                 return (
                   <div key={g.id} className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="font-medium">{g.title}</span>
-                      <span>{pct}%</span>
+                    <div className="flex justify-between gap-2 text-xs">
+                      <span className="font-medium swipe-x min-w-0">{g.title}</span>
+                      <span className="shrink-0">{pct}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-muted overflow-hidden">
                       <div className="h-full rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />
@@ -166,9 +166,9 @@ export function ReportsPage() {
               <p className="text-sm text-muted-foreground">Belum ada kebiasaan yang dilacak.</p>
             ) : (
               habits.map((h) => (
-                <div key={h.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
-                  <span>{h.title}</span>
-                  <span className="text-xs font-semibold">
+                <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+                  <span className="swipe-x min-w-0">{h.title}</span>
+                  <span className="text-xs font-semibold shrink-0">
                     Saat ini: {h.streakCurrent}h • Terbaik: {h.streakBest}h
                   </span>
                 </div>

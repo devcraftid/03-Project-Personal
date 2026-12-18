@@ -188,13 +188,13 @@ export function RemindersPage() {
             return (
             <Card key={rem.id}>
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-3 cursor-pointer" onClick={() => openEdit(rem)}>
+                <div className="flex items-start gap-3 cursor-pointer min-w-0 flex-1" onClick={() => openEdit(rem)}>
                   <Bell className="h-5 w-5 text-amber-500 mt-0.5 shrink-0" />
-                  <div>
-                    <p className={`font-semibold text-sm ${rem.status === 'completed' ? 'line-through text-muted-foreground' : ''}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className={`font-semibold text-sm swipe-x ${rem.status === 'completed' ? 'line-through text-muted-foreground' : ''}`}>
                       {rem.title}
                     </p>
-                    {rem.message && <p className="text-xs text-muted-foreground mt-0.5">{rem.message}</p>}
+                    {rem.message && <p className="text-xs text-muted-foreground mt-0.5 break-words">{rem.message}</p>}
                     <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
                       <span className="text-muted-foreground">{formatDateTime(rem.snoozedUntil || rem.remindAt)}</span>
                       <Badge
@@ -212,7 +212,7 @@ export function RemindersPage() {
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {rem.status !== 'completed' && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => void snooze(rem, 15)}>

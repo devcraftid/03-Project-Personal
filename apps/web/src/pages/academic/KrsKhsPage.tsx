@@ -153,7 +153,7 @@ export function KrsKhsPage() {
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">MK Belum Lulus</p><p className="text-2xl font-bold text-rose-500 mt-1">{summary.failedItems.length}</p></CardContent></Card>
       </div>
 
-      <div className="inline-flex rounded-lg border p-0.5 bg-muted/40">
+      <div className="flex flex-wrap gap-1 rounded-lg border p-1 bg-muted/40 w-full sm:w-fit">
         {([
           ['krs', 'Riwayat KRS'],
           ['khs', 'Riwayat KHS'],
@@ -179,9 +179,9 @@ export function KrsKhsPage() {
               <CardHeader><CardTitle className="text-sm text-rose-500 flex items-center gap-2"><AlertCircle className="h-4 w-4" /> Deteksi Mata Kuliah Belum Lulus</CardTitle></CardHeader>
               <CardContent className="space-y-1.5 text-xs">
                 {summary.failedItems.map(({ semester: sem, item }) => (
-                  <div key={item.id} className="flex justify-between border rounded px-3 py-2">
-                    <span>Sem {sem} — {item.name} ({item.credits} SKS)</span>
-                    <Badge variant="destructive">{item.letterGrade}</Badge>
+                  <div key={item.id} className="flex items-center justify-between gap-2 border rounded px-3 py-2">
+                    <span className="swipe-x min-w-0 flex-1">Sem {sem} — {item.name} ({item.credits} SKS)</span>
+                    <Badge variant="destructive" className="shrink-0">{item.letterGrade}</Badge>
                   </div>
                 ))}
               </CardContent>
@@ -209,8 +209,8 @@ export function KrsKhsPage() {
         <div className="space-y-4">
           {summary.sorted.map((en) => (
             <Card key={en.id}>
-              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-                <div>
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2">
+                <div className="min-w-0">
                   <CardTitle className="text-base">Semester {en.semester} ({en.academicYear})</CardTitle>
                   <div className="flex flex-wrap gap-2 mt-1">
                     <Badge variant={en.krsStatus === 'disetujui' ? 'success' : 'warning'}>KRS: {en.krsStatus}</Badge>
@@ -218,7 +218,7 @@ export function KrsKhsPage() {
                     {tab === 'khs' && <Badge variant="default">IPS {en.ips.toFixed(2)}</Badge>}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {tab === 'krs' && en.krsProofFile && (
                     <Button size="sm" variant="outline" onClick={() => downloadAttachment(en.krsProofFile!)}>
                       <Download className="h-3.5 w-3.5" /> Bukti KRS
@@ -239,13 +239,13 @@ export function KrsKhsPage() {
                 {(en.courseItems || [])
                   .filter((it) => (tab === 'krs' ? it.inKrs : it.inKhs))
                   .map((it) => (
-                    <div key={it.id} className="flex items-center justify-between rounded-lg border px-3 py-2">
-                      <div>
-                        <span className="font-semibold">{it.code ? `${it.code} • ` : ''}{it.name}</span>
-                        <span className="text-muted-foreground ml-2">({it.credits} SKS • Kelas {it.className || '-'} • {it.lecturer || '-'})</span>
+                    <div key={it.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold swipe-x">{it.code ? `${it.code} • ` : ''}{it.name}</p>
+                        <p className="text-muted-foreground swipe-x">({it.credits} SKS • Kelas {it.className || '-'} • {it.lecturer || '-'})</p>
                       </div>
                       {tab === 'khs' && (
-                        <Badge variant={it.passed ? 'success' : 'destructive'}>
+                        <Badge variant={it.passed ? 'success' : 'destructive'} className="self-start sm:self-auto shrink-0">
                           {it.letterGrade} (Mutu {it.gradePoint.toFixed(1)})
                         </Badge>
                       )}

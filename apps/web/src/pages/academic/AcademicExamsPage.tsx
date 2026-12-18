@@ -167,9 +167,9 @@ export function AcademicExamsPage() {
             .map((ex) => (
               <Card key={ex.id}>
                 <CardContent className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                  <div className="space-y-1 cursor-pointer" onClick={() => openEdit(ex)}>
+                  <div className="min-w-0 flex-1 space-y-1 cursor-pointer" onClick={() => openEdit(ex)}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-sm">{ex.title}</span>
+                      <span className="font-semibold text-sm swipe-x min-w-0">{ex.title}</span>
                       <Badge variant="secondary">{EXAM_TYPE_LABELS[ex.examType] || ex.examType}</Badge>
                       <Badge variant={ex.status === 'selesai' ? 'success' : ex.status === 'susulan' ? 'warning' : 'outline'}>
                         {ex.status}
@@ -200,7 +200,7 @@ export function AcademicExamsPage() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <Button size="sm" variant="outline" onClick={() => void syncExamToCalendar(ex)}>
                       <CalendarSync className="h-3.5 w-3.5" /> <BellRing className="h-3.5 w-3.5" /> Kalender & Pengingat
                     </Button>

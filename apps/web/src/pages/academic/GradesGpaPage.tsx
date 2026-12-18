@@ -168,10 +168,10 @@ export function GradesGpaPage() {
               .sort((a, b) => a.semester - b.semester)
               .map((c) => (
                 <div key={c.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border p-3 text-xs">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline">Sem {c.semester}</Badge>
-                      <span className="font-semibold text-sm">{c.name}</span>
+                      <span className="font-semibold text-sm swipe-x min-w-0">{c.name}</span>
                       <Badge variant="secondary">{c.credits} SKS</Badge>
                       {c.finalScore > 0 && (
                         <Badge variant={c.isPassed ? 'success' : 'destructive'}>
@@ -182,11 +182,11 @@ export function GradesGpaPage() {
                         <Badge variant="warning"><RotateCcw className="h-3 w-3 mr-1" /> Mengulang ({c.retakeHistory.length}x)</Badge>
                       )}
                     </div>
-                    <p className="text-muted-foreground mt-1">
+                    <p className="text-muted-foreground mt-1 break-words">
                       Tugas: {c.scores?.task ?? 0} • Kuis: {c.scores?.quiz ?? 0} • Praktikum: {c.scores?.practicum ?? 0} • UTS: {c.scores?.uts ?? 0} • UAS: {c.scores?.uas ?? 0} • Hadir: {c.scores?.attendance ?? 100}
                     </p>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => openGradeModal(c)}>Input / Edit Nilai</Button>
+                  <Button size="sm" variant="outline" className="self-start sm:self-auto shrink-0" onClick={() => openGradeModal(c)}>Input / Edit Nilai</Button>
                 </div>
               ))
           )}
@@ -199,9 +199,9 @@ export function GradesGpaPage() {
           <CardHeader><CardTitle className="text-sm text-emerald-500">Daftar Mata Kuliah Lulus ({stats.passedCourses.length})</CardTitle></CardHeader>
           <CardContent className="space-y-1.5 text-xs">
             {stats.passedCourses.length === 0 ? <p className="text-muted-foreground">Belum ada data.</p> : stats.passedCourses.map((c) => (
-              <div key={c.id} className="flex justify-between border rounded px-2.5 py-1.5">
-                <span>{c.name} (Sem {c.semester})</span>
-                <span className="font-semibold">{c.letterGrade} ({c.credits} SKS)</span>
+              <div key={c.id} className="flex items-center justify-between gap-2 border rounded px-2.5 py-1.5">
+                <span className="swipe-x min-w-0 flex-1">{c.name} (Sem {c.semester})</span>
+                <span className="font-semibold shrink-0">{c.letterGrade} ({c.credits} SKS)</span>
               </div>
             ))}
           </CardContent>
@@ -210,9 +210,9 @@ export function GradesGpaPage() {
           <CardHeader><CardTitle className="text-sm text-rose-500">Mata Kuliah Tidak Lulus / Mengulang ({stats.failedCourses.length})</CardTitle></CardHeader>
           <CardContent className="space-y-1.5 text-xs">
             {stats.failedCourses.length === 0 ? <p className="text-muted-foreground">Tidak ada mata kuliah tidak lulus.</p> : stats.failedCourses.map((c) => (
-              <div key={c.id} className="flex justify-between border rounded px-2.5 py-1.5">
-                <span>{c.name} (Sem {c.semester})</span>
-                <span className="font-semibold text-rose-500">{c.letterGrade} ({c.credits} SKS)</span>
+              <div key={c.id} className="flex items-center justify-between gap-2 border rounded px-2.5 py-1.5">
+                <span className="swipe-x min-w-0 flex-1">{c.name} (Sem {c.semester})</span>
+                <span className="font-semibold text-rose-500 shrink-0">{c.letterGrade} ({c.credits} SKS)</span>
               </div>
             ))}
           </CardContent>
@@ -259,7 +259,7 @@ export function GradesGpaPage() {
             ))}
           </div>
 
-          <div className="rounded-xl border bg-muted/40 p-3 flex items-center justify-between text-xs">
+          <div className="rounded-xl border bg-muted/40 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span>Nilai Akhir Otomatis: <strong>{previewFinal}</strong></span>
             <span>Huruf: <Badge variant={previewConv.passed ? 'success' : 'destructive'}>{previewConv.letter} (Mutu {previewConv.point.toFixed(1)})</Badge></span>
           </div>

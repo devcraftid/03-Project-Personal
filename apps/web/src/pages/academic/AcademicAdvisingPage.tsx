@@ -129,9 +129,9 @@ export function AcademicAdvisingPage() {
             .map((adv) => (
               <Card key={adv.id}>
                 <CardContent className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                  <div className="space-y-1 cursor-pointer" onClick={() => openEdit(adv)}>
+                  <div className="min-w-0 flex-1 space-y-1 cursor-pointer" onClick={() => openEdit(adv)}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-sm">{adv.topic}</span>
+                      <span className="font-semibold text-sm swipe-x min-w-0">{adv.topic}</span>
                       <Badge variant="outline">{adv.advisingType === 'pa' ? 'Bimbingan PA' : adv.advisingType === 'skripsi' ? 'Bimbingan Skripsi' : 'Lainnya'}</Badge>
                       <Badge variant={adv.status === 'selesai' ? 'success' : adv.status === 'dibatalkan' ? 'destructive' : 'warning'}>
                         {adv.status}
@@ -157,7 +157,7 @@ export function AcademicAdvisingPage() {
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <Button size="sm" variant="outline" onClick={() => void createReminder(adv)}>
                       <BellRing className="h-3.5 w-3.5" /> Pengingat
                     </Button>
@@ -206,9 +206,9 @@ export function AcademicAdvisingPage() {
             </div>
             {questionsChecklist.map((q) => (
               <label key={q.id} className="flex items-center justify-between text-xs gap-2">
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 min-w-0 flex-1">
                   <input type="checkbox" checked={q.done} onChange={(e) => setQuestionsChecklist((p) => p.map((x) => (x.id === q.id ? { ...x, done: e.target.checked } : x)))} />
-                  <span className={q.done ? 'line-through text-muted-foreground' : ''}>{q.text}</span>
+                  <span className={`break-words ${q.done ? 'line-through text-muted-foreground' : ''}`}>{q.text}</span>
                 </span>
                 <button type="button" className="text-destructive" onClick={() => setQuestionsChecklist((p) => p.filter((x) => x.id !== q.id))}>Hapus</button>
               </label>

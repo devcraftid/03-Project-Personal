@@ -146,8 +146,8 @@ export function CoursesPage() {
           </h1>
           <p className="text-sm text-muted-foreground">Kelola daftar mata kuliah per semester, materi, tugas terkait, dan riwayat nilai.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Select className="w-40" value={semesterFilter} onChange={(e) => setSemesterFilter(e.target.value)}>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Select className="flex-1 sm:flex-none sm:w-40 min-w-[140px]" value={semesterFilter} onChange={(e) => setSemesterFilter(e.target.value)}>
             <option value="all">Semua Semester</option>
             {semesters.map((s) => (
               <option key={s} value={String(s)}>Semester {s}</option>
@@ -207,7 +207,7 @@ export function CoursesPage() {
                             <span>• Kelas {c.className || '-'}</span>
                             <span>• {c.room || 'Ruang -'}</span>
                           </div>
-                          <div className="flex items-center justify-between pt-1 border-t">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t">
                             <span>{courseTasks.length} tugas • {(c.attachments || []).length} materi</span>
                             <span className="font-bold text-primary">
                               Nilai: {c.finalScore > 0 ? `${c.letterGrade} (${c.finalScore})` : 'Belum dinilai'}

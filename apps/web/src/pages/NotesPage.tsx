@@ -111,7 +111,7 @@ export function NotesPage() {
             <Card key={note.id} className={`flex flex-col ${NOTE_COLORS[note.color] || ''}`}>
               <CardHeader className="pb-2 flex flex-row items-start justify-between gap-2">
                 <CardTitle
-                  className="text-base cursor-pointer hover:text-primary transition-colors line-clamp-1"
+                  className="text-base cursor-pointer hover:text-primary transition-colors swipe-x min-w-0 flex-1"
                   onClick={() => openEdit(note)}
                 >
                   {note.title}
@@ -144,7 +144,7 @@ export function NotesPage() {
                 </div>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col justify-between gap-3 cursor-pointer" onClick={() => openEdit(note)}>
-                <p className="text-sm text-muted-foreground whitespace-pre-wrap line-clamp-5">{note.content || 'Catatan kosong'}</p>
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words line-clamp-5">{note.content || 'Catatan kosong'}</p>
                 <div className="space-y-2">
                   {note.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1">

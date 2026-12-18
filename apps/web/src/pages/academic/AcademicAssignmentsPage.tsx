@@ -188,9 +188,9 @@ export function AcademicAssignmentsPage() {
           {filtered.map((a) => (
             <Card key={a.id}>
               <CardContent className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="space-y-1.5 cursor-pointer" onClick={() => openEdit(a)}>
+                <div className="min-w-0 flex-1 space-y-1.5 cursor-pointer" onClick={() => openEdit(a)}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-sm">{a.title}</span>
+                    <span className="font-semibold text-sm swipe-x min-w-0">{a.title}</span>
                     <Badge variant={a.status === 'selesai' || a.status === 'sudah_dikumpulkan' ? 'success' : a.status === 'perlu_revisi' ? 'destructive' : 'warning'}>
                       {ASSIGNMENT_STATUS_LABELS[a.status] || a.status}
                     </Badge>
@@ -207,7 +207,7 @@ export function AcademicAssignmentsPage() {
                           key={att.id}
                           type="button"
                           onClick={(e) => { e.stopPropagation(); downloadAttachment(att); }}
-                          className="text-[11px] text-primary hover:underline border rounded px-2 py-0.5"
+                          className="text-[11px] text-primary hover:underline border rounded px-2 py-0.5 max-w-full truncate"
                         >
                           {att.name}
                         </button>
@@ -216,7 +216,7 @@ export function AcademicAssignmentsPage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {a.submissionLink && (
                     <a href={a.submissionLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-accent">
                       <ExternalLink className="h-3.5 w-3.5" /> Link Kumpul

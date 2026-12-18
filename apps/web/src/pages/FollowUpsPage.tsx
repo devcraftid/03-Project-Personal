@@ -107,11 +107,11 @@ export function FollowUpsPage() {
             return (
             <Card key={f.id}>
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-3 cursor-pointer" onClick={() => openEdit(f)}>
+                <div className="flex items-start gap-3 cursor-pointer min-w-0 flex-1" onClick={() => openEdit(f)}>
                   <Activity className="h-5 w-5 text-sky-500 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-sm">{f.title}</p>
-                    <p className="text-xs text-muted-foreground">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm swipe-x">{f.title}</p>
+                    <p className="text-xs text-muted-foreground break-words">
                       Kontak: <strong>{f.contactName}</strong> via <span>{channelLabel}</span>
                     </p>
                     <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
@@ -133,7 +133,7 @@ export function FollowUpsPage() {
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {f.status !== 'completed' && (
                     <>
                       <Button
