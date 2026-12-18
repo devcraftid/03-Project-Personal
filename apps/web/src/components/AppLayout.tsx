@@ -9,11 +9,14 @@ import {
   Calendar,
   CalendarClock,
   CheckSquare,
+  ChevronDown,
   ClipboardCheck,
   ClipboardList,
   Clock,
   Cloud,
   CloudOff,
+  Eye,
+  EyeOff,
   FileCheck2,
   FileText,
   FolderKanban,
@@ -39,7 +42,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { GlobalSearchDialog } from '@/components/GlobalSearchDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -50,7 +53,10 @@ import { cn } from '@/lib/utils';
 
 const NAV_SECTIONS = [
   {
+    id: 'utama',
     label: 'Utama',
+    icon: LayoutDashboard,
+    defaultOpen: true,
     items: [
       { to: '/', label: 'Dasbor', icon: LayoutDashboard },
       { to: '/tasks', label: 'Tugas', icon: CheckSquare },
@@ -60,25 +66,39 @@ const NAV_SECTIONS = [
     ],
   },
   {
-    label: 'Akademik & Mahasiswa',
+    id: 'akademik_inti',
+    label: 'Akademik & Kuliah',
+    icon: GraduationCap,
+    defaultOpen: false,
     items: [
       { to: '/academic', label: 'Dashboard Akademik', icon: GraduationCap },
       { to: '/academic/profile', label: 'Profil Mahasiswa', icon: UserCheck },
       { to: '/academic/courses', label: 'Mata Kuliah', icon: BookOpen },
-      { to: '/academic/schedule', label: 'Jadwal & Kalender Akademik', icon: CalendarClock },
+      { to: '/academic/schedule', label: 'Jadwal & Kalender', icon: CalendarClock },
       { to: '/academic/assignments', label: 'Tugas & Pengumpulan', icon: ClipboardCheck },
       { to: '/academic/exams', label: 'Ujian & Kuis', icon: FileCheck2 },
+    ],
+  },
+  {
+    id: 'studi_riset',
+    label: 'Nilai, Riset & Kampus',
+    icon: BookMarked,
+    defaultOpen: false,
+    items: [
       { to: '/academic/grades', label: 'Nilai, IPK & IPS', icon: Award },
       { to: '/academic/krs-khs', label: 'KRS & KHS', icon: ClipboardList },
       { to: '/academic/advising', label: 'Bimbingan Akademik', icon: Users },
       { to: '/academic/thesis', label: 'Skripsi / Tugas Akhir', icon: BookMarked },
       { to: '/academic/scholarships', label: 'Beasiswa & Prestasi', icon: Trophy },
       { to: '/academic/materials', label: 'Materi & Referensi', icon: Library },
-      { to: '/academic/administration', label: 'Administrasi & Kelulusan', icon: FileText },
+      { to: '/academic/administration', label: 'Administrasi & Lulus', icon: FileText },
     ],
   },
   {
-    label: 'Hidup & Kerja',
+    id: 'hidup_kerja',
+    label: 'Hidup & Produktivitas',
+    icon: FolderKanban,
+    defaultOpen: false,
     items: [
       { to: '/projects', label: 'Proyek', icon: FolderKanban },
       { to: '/goals', label: 'Target & Kebiasaan', icon: Target },
@@ -89,7 +109,10 @@ const NAV_SECTIONS = [
     ],
   },
   {
+    id: 'sistem',
     label: 'Sistem',
+    icon: Settings,
+    defaultOpen: false,
     items: [
       { to: '/search', label: 'Pencarian Global', icon: Search },
       { to: '/reports', label: 'Laporan', icon: BarChart3 },
@@ -100,6 +123,19 @@ const NAV_SECTIONS = [
     ],
   },
 ];
+
+const NAV_STORAGE_KEY = 'mylife_nav_groups';
+
+function loadInitialGroupState(): Record<string, boolean> {
+  const defaults = Object.fromEntries(NAV_SECTIONS.map((s) => [s.id, s.defaultOpen]));
+  try {
+    const raw = localStorage.getItem(NAV_STORAGE_KEY);
+    if (!raw) return defaults;
+    return { ...defaults, ...JSON.parse(raw) };
+  } catch {
+    return defaults;
+  }
+}
 
 const MOBILE_TABS = [
   { to: '/', label: 'Dasbor', icon: LayoutDashboard },
@@ -113,8 +149,52 @@ export function AppLayout() {
   const { isOnline, isSyncing, pendingCount, conflictCount, dueAlert, dismissAlert, triggerSync } = useSync();
   const { resolvedTheme, setTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(loadInitialGroupState);
+
+  useEffect(() => {
+    const activeSection = NAV_SECTIONS.find((sec) =>
+      sec.items.some((item) => (item.to === '/' ? location.pathname === '/' : location.pathname === item.to)),
+    );
+    if (activeSection) {
+      setOpenGroups((prev) => {
+        if (prev[activeSection.id]) return prev;
+        const next = { ...prev, [activeSection.id]: true };
+        try {
+          localStorage.setItem(NAV_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage error
+        }
+        return next;
+      });
+    }
+  }, [location.pathname]);
+
+  const toggleGroup = (id: string) => {
+    setOpenGroups((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem(NAV_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage error
+      }
+      return next;
+    });
+  };
+
+  const allExpanded = NAV_SECTIONS.every((s) => Boolean(openGroups[s.id]));
+  const toggleAllGroups = () => {
+    const nextVal = !allExpanded;
+    const next = Object.fromEntries(NAV_SECTIONS.map((s) => [s.id, nextVal]));
+    setOpenGroups(next);
+    try {
+      localStorage.setItem(NAV_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage error
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -151,38 +231,89 @@ export function AppLayout() {
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
-        {NAV_SECTIONS.map((section) => (
-          <div key={section.label}>
-            <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {section.label}
-            </p>
-            <div className="space-y-0.5">
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.to === '/'}
-                    onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex items-center gap-2.5 rounded-xl px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors',
-                        isActive
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                      )
-                    }
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </NavLink>
-                );
-              })}
+      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
+        <div className="flex items-center justify-between px-2 pb-1">
+          <span className="text-[11px] font-medium text-muted-foreground">Menu Navigasi</span>
+          <button
+            type="button"
+            onClick={toggleAllGroups}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+            title={allExpanded ? 'Sembunyikan semua kelompok' : 'Tampilkan semua kelompok'}
+          >
+            {allExpanded ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+            {allExpanded ? 'Tutup Semua' : 'Buka Semua'}
+          </button>
+        </div>
+
+        {NAV_SECTIONS.map((section) => {
+          const SectionIcon = section.icon;
+          const isOpen = Boolean(openGroups[section.id]);
+          const hasActiveItem = section.items.some((item) =>
+            item.to === '/' ? location.pathname === '/' : location.pathname === item.to,
+          );
+          return (
+            <div key={section.id} className="rounded-xl border border-transparent bg-muted/20">
+              <button
+                type="button"
+                onClick={() => toggleGroup(section.id)}
+                className={cn(
+                  'w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
+                  hasActiveItem ? 'text-primary bg-primary/5' : 'text-foreground/85 hover:bg-accent',
+                )}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <SectionIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{section.label}</span>
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    {section.items.length}
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      'h-3.5 w-3.5 text-muted-foreground transition-transform duration-300 ease-out',
+                      isOpen ? 'rotate-180' : 'rotate-0',
+                    )}
+                  />
+                </span>
+              </button>
+
+              <div
+                className={cn(
+                  'grid transition-[grid-template-rows,opacity] duration-300 ease-out',
+                  isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+                )}
+              >
+                <div className="overflow-hidden">
+                  <div className="space-y-0.5 px-1.5 pt-1 pb-2">
+                    {section.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          end={item.to === '/' || item.to === '/academic'}
+                          onClick={() => setMobileOpen(false)}
+                          className={({ isActive }) =>
+                            cn(
+                              'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all duration-150',
+                              isActive
+                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                            )
+                          }
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
 
       <div className="border-t p-3 pb-safe space-y-2">
@@ -212,13 +343,30 @@ export function AppLayout() {
         {SidebarContent}
       </aside>
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="relative z-10 w-72 max-w-[85vw] bg-card border-r h-full">{SidebarContent}</aside>
-        </div>
-      )}
+      {/* Mobile Drawer with smooth slide animation */}
+      <div
+        className={cn(
+          'fixed inset-0 z-50 lg:hidden flex transition-opacity duration-300 ease-out',
+          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
+        )}
+        aria-hidden={!mobileOpen}
+      >
+        <div
+          className={cn(
+            'fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-300',
+            mobileOpen ? 'opacity-100' : 'opacity-0',
+          )}
+          onClick={() => setMobileOpen(false)}
+        />
+        <aside
+          className={cn(
+            'relative z-10 w-72 max-w-[85vw] bg-card border-r h-full transition-transform duration-300 ease-out will-change-transform',
+            mobileOpen ? 'translate-x-0' : '-translate-x-full',
+          )}
+        >
+          {SidebarContent}
+        </aside>
+      </div>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
