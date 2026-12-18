@@ -8,19 +8,15 @@ import type {
 } from '@mylife/shared';
 
 const ENV_API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
-const LOCAL_DEV_LAN_API = 'http://192.168.1.7:4000/api';
 
 export function getApiBaseUrl(): string {
   if (Capacitor.isNativePlatform()) {
     if (ENV_API_BASE && !ENV_API_BASE.startsWith('/') && !ENV_API_BASE.includes('localhost')) {
       return ENV_API_BASE;
     }
-    return LOCAL_DEV_LAN_API;
+    return '';
   }
-  if (ENV_API_BASE) {
-    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && ENV_API_BASE.includes('localhost')) {
-      return '/api';
-    }
+  if (ENV_API_BASE && !ENV_API_BASE.includes('localhost')) {
     return ENV_API_BASE;
   }
   return '/api';
@@ -78,9 +74,10 @@ async function refreshAccessToken(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
     const { refreshToken } = getStoredTokens();
-    if (!refreshToken) return null;
+    const baseUrl = getApiBaseUrl();
+    if (!refreshToken || !baseUrl) return null;
     try {
-      const res = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
+      const res = await fetch(`${baseUrl}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
@@ -115,9 +112,17 @@ export async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${accessToken}`);
   }
 
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl) {
+    throw new ApiError(
+      0,
+      'URL API produksi belum dikonfigurasi pada build APK ini. Deploy backend terlebih dahulu lalu build APK dengan VITE_API_URL=https://domain-anda/api.',
+    );
+  }
+
   let res: Response;
   try {
-    res = await fetch(`${getApiBaseUrl()}${path}`, {
+    res = await fetch(`${baseUrl}${path}`, {
       ...options,
       headers,
     });

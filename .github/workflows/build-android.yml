@@ -27,6 +27,8 @@ jobs:
       - uses: android-actions/setup-android@v3
 
       - name: Install dependencies & build web
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: |
           npm ci
           npm run build --workspace=packages/shared
