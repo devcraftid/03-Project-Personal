@@ -1,5 +1,5 @@
 import type { AcademicMaterialEntity } from '@mylife/shared';
-import { Bookmark, Download, ExternalLink, FolderOpen, Library, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { Bookmark, Download, ExternalLink, FolderOpen, Library, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ export function AcademicMaterialsPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<AcademicMaterialEntity | null>(null);
+  const [previewMat, setPreviewMat] = useState<AcademicMaterialEntity | null>(null);
 
   const [courseId, setCourseId] = useState('');
   const [courseName, setCourseName] = useState('Umum');
@@ -130,9 +131,32 @@ export function AcademicMaterialsPage() {
     setModalOpen(false);
   };
 
+  const normalizeExternalUrl = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  };
+
+  const openMaterial = (m: AcademicMaterialEntity) => {
+    if (m.externalUrl) {
+      const targetUrl = normalizeExternalUrl(m.externalUrl);
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (m.fileData) {
+      if (m.mimeType.includes('pdf') || m.mimeType.startsWith('image/')) {
+        setPreviewMat(m);
+      } else {
+        downloadMat(m);
+      }
+      return;
+    }
+    openEdit(m);
+  };
+
   const downloadMat = (m: AcademicMaterialEntity) => {
     if (m.externalUrl) {
-      window.open(m.externalUrl, '_blank', 'noopener,noreferrer');
+      window.open(normalizeExternalUrl(m.externalUrl), '_blank', 'noopener,noreferrer');
       return;
     }
     if (!m.fileData) return;
@@ -180,43 +204,60 @@ export function AcademicMaterialsPage() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((m) => (
-            <Card key={m.id}>
+            <Card key={m.id} className="hover:border-primary/40 transition-colors">
               <CardContent className="p-4 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 cursor-pointer" onClick={() => openEdit(m)}>
+                  <div
+                    className="min-w-0 flex-1 cursor-pointer"
+                    onClick={() => openMaterial(m)}
+                    title={m.externalUrl ? 'Klik untuk membuka PDF / Link' : m.fileData ? 'Klik untuk membuka file' : 'Lihat detail'}
+                  >
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <FolderOpen className="h-3.5 w-3.5 text-primary" />
                       <span className="truncate">{m.courseName} • Sem {m.semester}</span>
                     </div>
-                    <p className="font-semibold text-sm truncate mt-1">{m.title}</p>
+                    <p className="font-semibold text-sm truncate mt-1 text-primary hover:underline">{m.title}</p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
+                      title="Edit Materi"
+                      onClick={() => openEdit(m)}
+                      className="p-1 rounded text-muted-foreground hover:text-foreground"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Bookmark"
                       onClick={() => void save('academicMaterials', { ...m, isBookmarked: !m.isBookmarked })}
                       className={`p-1 rounded ${m.isBookmarked ? 'text-amber-500' : 'text-muted-foreground'}`}
                     >
                       <Bookmark className="h-4 w-4" />
                     </button>
-                    <button type="button" onClick={() => void remove('academicMaterials', m.id)} className="p-1 text-destructive">
+                    <button type="button" title="Hapus" onClick={() => void remove('academicMaterials', m.id)} className="p-1 text-destructive">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5 cursor-pointer" onClick={() => openMaterial(m)}>
                   <Badge variant="outline" className="uppercase">{m.materialType}</Badge>
                   {m.fileSize > 0 && <Badge variant="secondary">{formatFileSize(m.fileSize)}</Badge>}
                 </div>
 
-                {m.studyNotes && <p className="text-xs text-muted-foreground line-clamp-2">{m.studyNotes}</p>}
+                {m.studyNotes && (
+                  <p className="text-xs text-muted-foreground line-clamp-2 cursor-pointer" onClick={() => openMaterial(m)}>
+                    {m.studyNotes}
+                  </p>
+                )}
 
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-[11px] text-muted-foreground">{formatDate(m.updatedAt)}</span>
                   {(m.externalUrl || m.fileData) && (
-                    <Button size="sm" variant="outline" onClick={() => downloadMat(m)}>
+                    <Button size="sm" variant="outline" onClick={() => openMaterial(m)}>
                       {m.externalUrl ? <ExternalLink className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
-                      {m.externalUrl ? 'Buka Link' : 'Unduh'}
+                      {m.externalUrl ? 'Buka PDF / Link' : 'Buka / Unduh'}
                     </Button>
                   )}
                 </div>
@@ -225,6 +266,22 @@ export function AcademicMaterialsPage() {
           ))}
         </div>
       )}
+
+      <Modal open={Boolean(previewMat)} onClose={() => setPreviewMat(null)} title={previewMat?.title || 'Pratinjau Dokumen'} maxWidthClass="max-w-3xl">
+        {previewMat?.fileData && (
+          <div className="space-y-3">
+            {previewMat.mimeType.startsWith('image/') ? (
+              <img src={previewMat.fileData} alt={previewMat.title} className="w-full rounded-xl object-contain max-h-[65vh]" />
+            ) : (
+              <iframe src={previewMat.fileData} title={previewMat.title} className="w-full h-[65vh] rounded-xl border bg-white" />
+            )}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setPreviewMat(null)}>Tutup</Button>
+              <Button type="button" onClick={() => downloadMat(previewMat)}><Download className="h-4 w-4" /> Unduh File</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Materi / Referensi' : 'Materi / Referensi Baru'} maxWidthClass="max-w-xl">
         <form onSubmit={handleSave} className="space-y-4">

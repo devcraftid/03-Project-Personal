@@ -1,10 +1,11 @@
 import type { StudentProfileEntity, StudentStatusType } from '@mylife/shared';
-import { CreditCard, History, Save, Upload, UserCheck } from 'lucide-react';
+import { CreditCard, History, Pencil, Save, Upload, UserCheck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEntityActions, useEntityList } from '@/hooks/useEntities';
 import { readAttachmentFromFile } from '@/lib/academic';
@@ -15,6 +16,9 @@ export function StudentProfilePage() {
   const profiles = useEntityList('studentProfiles');
   const { save } = useEntityActions();
   const current = profiles[0] ?? null;
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [ktmPreviewOpen, setKtmPreviewOpen] = useState(false);
 
   const [fullName, setFullName] = useState(user?.name || '');
   const [nim, setNim] = useState('');
@@ -110,21 +114,116 @@ export function StudentProfilePage() {
       changeHistory: nextHistory,
       isArchived: false,
     });
+    setIsEditing(false);
     setMsg('Profil mahasiswa berhasil disimpan dan siap disinkronkan.');
   };
 
+  const showForm = !current || isEditing;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <UserCheck className="h-6 w-6 text-primary" /> Profil Mahasiswa
-        </h1>
-        <p className="text-sm text-muted-foreground">Identitas mahasiswa, dosen pembimbing, kartu mahasiswa, dan riwayat perubahan.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+            <UserCheck className="h-6 w-6 text-primary" /> Profil Mahasiswa
+          </h1>
+          <p className="text-sm text-muted-foreground">Identitas mahasiswa, dosen pembimbing, kartu mahasiswa, dan riwayat perubahan.</p>
+        </div>
+        {current && (
+          <Button
+            type="button"
+            variant={isEditing ? 'outline' : 'default'}
+            onClick={() => setIsEditing((v) => !v)}
+          >
+            {isEditing ? (
+              <>
+                <X className="h-4 w-4" /> Batal Edit
+              </>
+            ) : (
+              <>
+                <Pencil className="h-4 w-4" /> Edit Profil
+              </>
+            )}
+          </Button>
+        )}
       </div>
 
       {msg && <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs">{msg}</div>}
 
-      <div className="grid lg:grid-cols-3 gap-6">
+      {!showForm && current ? (
+        <div className="grid lg:grid-cols-3 gap-6">
+          <div className="space-y-5">
+            <Card>
+              <CardContent className="p-6 flex flex-col items-center gap-3 text-center">
+                <div className="h-28 w-28 rounded-full overflow-hidden border-2 border-primary/30 bg-muted flex items-center justify-center">
+                  {current.photoData ? (
+                    <img src={current.photoData} alt={current.fullName} className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-3xl font-bold text-muted-foreground">
+                      {(current.fullName || 'M')[0].toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold">{current.fullName}</h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">{current.nim || 'NIM belum diisi'}</p>
+                  <div className="flex flex-wrap justify-center gap-1.5 mt-2">
+                    <Badge variant="outline" className="capitalize">{current.studentStatus}</Badge>
+                    <Badge variant="secondary">Semester {current.activeSemester}</Badge>
+                    {current.className && <Badge variant="secondary">Kelas {current.className}</Badge>}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <CreditCard className="h-4 w-4 text-primary" /> Kartu Mahasiswa (KTM)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {current.studentCardData ? (
+                  <button
+                    type="button"
+                    onClick={() => setKtmPreviewOpen(true)}
+                    className="w-full rounded-xl overflow-hidden border hover:opacity-90 transition-opacity"
+                  >
+                    <img src={current.studentCardData} alt="KTM" className="w-full object-cover max-h-48" />
+                  </button>
+                ) : (
+                  <p className="text-xs text-muted-foreground py-4 text-center">Belum ada Kartu Mahasiswa.</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="text-base">Informasi Identitas & Akademik</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Universitas</p><p className="font-semibold mt-0.5">{current.university || '—'}</p></div>
+                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Fakultas / Program Studi</p><p className="font-semibold mt-0.5">{[current.faculty, current.studyProgram].filter(Boolean).join(' • ') || '—'}</p></div>
+                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Jenjang & Tahun Masuk</p><p className="font-semibold mt-0.5">{current.degreeLevel} • Angkatan {current.entryYear}</p></div>
+                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Target Kelulusan</p><p className="font-semibold mt-0.5">Tahun {current.targetGraduationYear} ({current.targetCredits} SKS)</p></div>
+                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Email Mahasiswa</p><p className="font-semibold mt-0.5">{current.studentEmail || '—'}</p></div>
+                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Nomor WhatsApp</p><p className="font-semibold mt-0.5">{current.whatsapp || '—'}</p></div>
+                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Dosen Pembimbing Akademik (PA)</p><p className="font-semibold mt-0.5">{current.academicAdvisor || '—'}</p></div>
+                <div className="rounded-xl border p-3"><p className="text-muted-foreground">Dosen Pembimbing Skripsi</p><p className="font-semibold mt-0.5">{current.thesisAdvisor || '—'}</p></div>
+              </div>
+              {current.campusContact && (
+                <div className="rounded-xl border p-3 text-xs">
+                  <p className="text-muted-foreground mb-1">Informasi Kontak Kampus / TU</p>
+                  <p className="whitespace-pre-wrap">{current.campusContact}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <div className="grid lg:grid-cols-3 gap-6">
         <div className="space-y-5">
           <Card>
             <CardHeader>
@@ -282,13 +381,27 @@ export function StudentProfilePage() {
                 />
               </div>
 
-              <Button type="submit">
-                <Save className="h-4 w-4" /> Simpan Profil Mahasiswa
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {current && (
+                  <Button type="button" variant="outline" onClick={() => setIsEditing(false)}>
+                    Batal
+                  </Button>
+                )}
+                <Button type="submit">
+                  <Save className="h-4 w-4" /> Simpan Profil Mahasiswa
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
       </div>
+      )}
+
+      <Modal open={ktmPreviewOpen} onClose={() => setKtmPreviewOpen(false)} title="Kartu Mahasiswa (KTM)">
+        {current?.studentCardData && (
+          <img src={current.studentCardData} alt="KTM" className="w-full rounded-xl object-contain max-h-[70vh]" />
+        )}
+      </Modal>
 
       {/* Riwayat Perubahan Profil */}
       <Card>
