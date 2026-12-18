@@ -9,17 +9,33 @@ export function ArchivePage() {
   const archived = useArchivedEntities();
   const { setArchived, remove } = useEntityActions();
 
+  const entityLabels: Record<string, string> = {
+    tasks: 'Tugas',
+    calendarEvents: 'Kalender',
+    notes: 'Catatan',
+    reminders: 'Pengingat',
+    projects: 'Proyek',
+    goals: 'Target',
+    habits: 'Kebiasaan',
+    financeAccounts: 'Akun Keuangan',
+    financeTransactions: 'Transaksi',
+    financeBudgets: 'Anggaran',
+    documents: 'Dokumen',
+    waitingItems: 'Daftar Tunggu',
+    followUps: 'Tindak Lanjut',
+  };
+
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Archive</h1>
-        <p className="text-sm text-muted-foreground">Restore archived items or permanently delete them.</p>
+        <h1 className="text-2xl font-bold tracking-tight">Arsip</h1>
+        <p className="text-sm text-muted-foreground">Pulihkan item yang diarsipkan atau hapus secara permanen.</p>
       </div>
 
       {archived.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Your archive is empty.
+            Arsip Anda masih kosong.
           </CardContent>
         </Card>
       ) : (
@@ -30,8 +46,8 @@ export function ArchivePage() {
                 <div className="min-w-0">
                   <p className="font-semibold text-sm truncate">{item.title}</p>
                   <div className="flex items-center gap-2 mt-1">
-                    <Badge variant="secondary">{item.entityType}</Badge>
-                    <span className="text-xs text-muted-foreground">Updated {formatDateTime(item.updatedAt)}</span>
+                    <Badge variant="secondary">{entityLabels[item.entityType] || item.entityType}</Badge>
+                    <span className="text-xs text-muted-foreground">Diperbarui {formatDateTime(item.updatedAt)}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -40,14 +56,14 @@ export function ArchivePage() {
                     variant="outline"
                     onClick={() => void setArchived(item.entityType, item.record as any, false)}
                   >
-                    <ArchiveRestore className="h-3.5 w-3.5" /> Restore
+                    <ArchiveRestore className="h-3.5 w-3.5" /> Pulihkan
                   </Button>
                   <Button
                     size="sm"
                     variant="destructive"
                     onClick={() => void remove(item.entityType, item.id)}
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                    <Trash2 className="h-3.5 w-3.5" /> Hapus
                   </Button>
                 </div>
               </CardContent>

@@ -98,23 +98,23 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Welcome, {user?.name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Selamat datang, {user?.name}</h1>
           <p className="text-sm text-muted-foreground">
-            {now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+            {now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => setQuickTaskOpen(true)}>
-            <Plus className="h-4 w-4" /> Quick Task
+            <Plus className="h-4 w-4" /> Tugas Cepat
           </Button>
           <Link to="/notes">
             <Button size="sm" variant="outline">
-              <StickyNote className="h-4 w-4" /> New Note
+              <StickyNote className="h-4 w-4" /> Catatan Baru
             </Button>
           </Link>
           <Link to="/calendar">
             <Button size="sm" variant="outline">
-              <Calendar className="h-4 w-4" /> Schedule
+              <Calendar className="h-4 w-4" /> Jadwal
             </Button>
           </Link>
         </div>
@@ -126,9 +126,9 @@ export function DashboardPage() {
           <Card className="hover:border-primary/50 transition-colors">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground">Open Tasks</p>
+                <p className="text-xs text-muted-foreground">Tugas Aktif</p>
                 <p className="text-2xl font-bold mt-1">{stats.openTasks.length}</p>
-                <p className="text-[11px] text-destructive mt-0.5">{stats.overdueTasks.length} overdue</p>
+                <p className="text-[11px] text-destructive mt-0.5">{stats.overdueTasks.length} terlambat</p>
               </div>
               <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center">
                 <CheckSquare className="h-5 w-5" />
@@ -141,10 +141,10 @@ export function DashboardPage() {
           <Card className="hover:border-primary/50 transition-colors">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground">Upcoming Events</p>
+                <p className="text-xs text-muted-foreground">Acara Mendatang</p>
                 <p className="text-2xl font-bold mt-1">{stats.upcomingEvents.length}</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {stats.activeReminders.length} active reminders
+                  {stats.activeReminders.length} pengingat aktif
                 </p>
               </div>
               <div className="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
@@ -158,12 +158,12 @@ export function DashboardPage() {
           <Card className="hover:border-primary/50 transition-colors">
             <CardContent className="p-4 flex items-center justify-between">
               <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">Monthly Net</p>
+                <p className="text-xs text-muted-foreground">Bersih Bulan Ini</p>
                 <p className="text-lg sm:text-xl font-bold mt-1 truncate">
                   {formatCurrency(stats.monthIncome - stats.monthExpense, user?.currency)}
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                  Out: {formatCurrency(stats.monthExpense, user?.currency)}
+                  Keluar: {formatCurrency(stats.monthExpense, user?.currency)}
                 </p>
               </div>
               <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
@@ -177,10 +177,10 @@ export function DashboardPage() {
           <Card className="hover:border-primary/50 transition-colors">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground">Active Focus</p>
+                <p className="text-xs text-muted-foreground">Fokus Aktif</p>
                 <p className="text-2xl font-bold mt-1">{stats.activeProjects}</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {stats.activeGoals} goals • {habits.length} habits
+                  {stats.activeGoals} target • {habits.length} kebiasaan
                 </p>
               </div>
               <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
@@ -196,16 +196,16 @@ export function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-primary" /> Priority & Today&apos;s Tasks
+              <CheckCircle2 className="h-4 w-4 text-primary" /> Tugas Prioritas &amp; Hari Ini
             </CardTitle>
             <Link to="/tasks" className="text-xs text-primary hover:underline">
-              View all
+              Lihat semua
             </Link>
           </CardHeader>
           <CardContent className="space-y-2">
             {stats.openTasks.length === 0 ? (
               <p className="text-sm text-muted-foreground py-6 text-center">
-                No open tasks yet. Click &ldquo;Quick Task&rdquo; to add one!
+                Belum ada tugas aktif. Klik &ldquo;Tugas Cepat&rdquo; untuk menambahkan!
               </p>
             ) : (
               stats.openTasks.slice(0, 6).map((task) => (
@@ -224,12 +224,12 @@ export function DashboardPage() {
                         })
                       }
                       className="h-4 w-4 rounded border border-primary hover:bg-primary/20 shrink-0"
-                      title="Mark complete"
+                      title="Tandai selesai"
                     />
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{task.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        {task.dueDate ? `Due ${formatDate(task.dueDate)}` : 'No due date'}
+                        {task.dueDate ? `Tenggat ${formatDate(task.dueDate)}` : 'Tanpa tenggat'}
                       </p>
                     </div>
                   </div>
@@ -242,7 +242,13 @@ export function DashboardPage() {
                           : 'secondary'
                     }
                   >
-                    {task.priority}
+                    {task.priority === 'urgent'
+                      ? 'mendesak'
+                      : task.priority === 'high'
+                        ? 'tinggi'
+                        : task.priority === 'medium'
+                          ? 'sedang'
+                          : 'rendah'}
                   </Badge>
                 </div>
               ))
@@ -254,22 +260,28 @@ export function DashboardPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-3">
               <CardTitle className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-amber-500" /> Reminders
+                <Bell className="h-4 w-4 text-amber-500" /> Pengingat
               </CardTitle>
               <Link to="/reminders" className="text-xs text-primary hover:underline">
-                Manage
+                Kelola
               </Link>
             </CardHeader>
             <CardContent className="space-y-2">
               {stats.activeReminders.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-3">No active reminders.</p>
+                <p className="text-xs text-muted-foreground py-3">Tidak ada pengingat aktif.</p>
               ) : (
                 stats.activeReminders.map((rem) => (
                   <div key={rem.id} className="rounded-lg border p-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium truncate">{rem.title}</span>
                       <Badge variant={rem.status === 'triggered' ? 'destructive' : 'outline'}>
-                        {rem.status}
+                        {rem.status === 'pending'
+                          ? 'menunggu'
+                          : rem.status === 'triggered'
+                            ? 'berbunyi'
+                            : rem.status === 'snoozed'
+                              ? 'ditunda'
+                              : rem.status}
                       </Badge>
                     </div>
                     <p className="text-muted-foreground mt-1">{formatDateTime(rem.remindAt)}</p>
@@ -282,30 +294,30 @@ export function DashboardPage() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-indigo-500" /> Waiting & Follow-Ups
+                <Clock className="h-4 w-4 text-indigo-500" /> Daftar Tunggu &amp; Tindak Lanjut
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Waiting List</span>
+                <span className="text-muted-foreground">Daftar Tunggu</span>
                 <Link to="/waiting" className="font-semibold text-primary hover:underline">
-                  {stats.pendingWaiting} pending
+                  {stats.pendingWaiting} menunggu
                 </Link>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Follow-Ups Due</span>
+                <span className="text-muted-foreground">Tindak Lanjut</span>
                 <Link to="/follow-ups" className="font-semibold text-primary hover:underline">
-                  {stats.pendingFollowUps} pending
+                  {stats.pendingFollowUps} menunggu
                 </Link>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Pinned Notes</span>
+                <span className="text-muted-foreground">Catatan Disematkan</span>
                 <Link to="/notes" className="font-semibold text-primary hover:underline">
-                  {notes.filter((n) => n.isPinned).length} pinned
+                  {notes.filter((n) => n.isPinned).length} disematkan
                 </Link>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Goals in Progress</span>
+                <span className="text-muted-foreground">Target Berjalan</span>
                 <Link to="/goals" className="font-semibold text-primary hover:underline">
                   <span className="inline-flex items-center gap-1">
                     <Target className="h-3.5 w-3.5" /> {stats.activeGoals}
@@ -320,14 +332,14 @@ export function DashboardPage() {
       {/* Upcoming Schedule */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <CardTitle>Upcoming Schedule</CardTitle>
+          <CardTitle>Jadwal Mendatang</CardTitle>
           <Link to="/calendar" className="text-xs text-primary hover:underline">
-            Open calendar
+            Buka kalender
           </Link>
         </CardHeader>
         <CardContent>
           {stats.upcomingEvents.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">No upcoming events scheduled.</p>
+            <p className="text-sm text-muted-foreground py-4 text-center">Belum ada jadwal acara mendatang.</p>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {stats.upcomingEvents.map((ev) => (
@@ -345,37 +357,37 @@ export function DashboardPage() {
         </CardContent>
       </Card>
 
-      <Modal open={quickTaskOpen} onClose={() => setQuickTaskOpen(false)} title="Quick Add Task">
+      <Modal open={quickTaskOpen} onClose={() => setQuickTaskOpen(false)} title="Tambah Tugas Cepat">
         <form onSubmit={handleQuickTask} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="quick-title">Task Title</Label>
+            <Label htmlFor="quick-title">Judul Tugas</Label>
             <Input
               id="quick-title"
               autoFocus
               required
               value={quickTitle}
               onChange={(e) => setQuickTitle(e.target.value)}
-              placeholder="What needs to be done?"
+              placeholder="Apa yang perlu dikerjakan?"
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="quick-priority">Priority</Label>
+            <Label htmlFor="quick-priority">Prioritas</Label>
             <Select
               id="quick-priority"
               value={quickPriority}
               onChange={(e) => setQuickPriority(e.target.value as typeof quickPriority)}
             >
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-              <option value="urgent">Urgent</option>
+              <option value="low">Rendah</option>
+              <option value="medium">Sedang</option>
+              <option value="high">Tinggi</option>
+              <option value="urgent">Mendesak</option>
             </Select>
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setQuickTaskOpen(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">Add Task</Button>
+            <Button type="submit">Tambah Tugas</Button>
           </div>
         </form>
       </Modal>

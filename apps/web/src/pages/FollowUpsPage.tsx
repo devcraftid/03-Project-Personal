@@ -71,23 +71,40 @@ export function FollowUpsPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Follow Up</h1>
-          <p className="text-sm text-muted-foreground">Manage outreach reminders across email, WhatsApp, calls, and meetings.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Tindak Lanjut</h1>
+          <p className="text-sm text-muted-foreground">Kelola pengingat kontak melalui email, WhatsApp, telepon, dan rapat.</p>
         </div>
         <Button onClick={openNew}>
-          <Plus className="h-4 w-4" /> New Follow Up
+          <Plus className="h-4 w-4" /> Tindak Lanjut Baru
         </Button>
       </div>
 
       {followUps.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            No follow-ups scheduled yet.
+            Belum ada jadwal tindak lanjut.
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-2.5">
-          {followUps.map((f) => (
+          {followUps.map((f) => {
+            const statusLabel =
+              f.status === 'completed'
+                ? 'Selesai'
+                : f.status === 'sent'
+                  ? 'Terkirim'
+                  : f.status === 'snoozed'
+                    ? 'Ditunda'
+                    : 'Menunggu';
+            const channelLabel =
+              f.channel === 'call'
+                ? 'Telepon'
+                : f.channel === 'meeting'
+                  ? 'Rapat'
+                  : f.channel === 'other'
+                    ? 'Lainnya'
+                    : f.channel.toUpperCase();
+            return (
             <Card key={f.id}>
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3 cursor-pointer" onClick={() => openEdit(f)}>
@@ -95,7 +112,7 @@ export function FollowUpsPage() {
                   <div>
                     <p className="font-semibold text-sm">{f.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      Contact: <strong>{f.contactName}</strong> via <span className="uppercase">{f.channel}</span>
+                      Kontak: <strong>{f.contactName}</strong> via <span>{channelLabel}</span>
                     </p>
                     <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
                       <Badge
@@ -107,11 +124,11 @@ export function FollowUpsPage() {
                               : 'warning'
                         }
                       >
-                        {f.status}
+                        {statusLabel}
                       </Badge>
-                      <span className="text-muted-foreground">Due {formatDateTime(f.dueAt)}</span>
+                      <span className="text-muted-foreground">Jatuh tempo {formatDateTime(f.dueAt)}</span>
                       {f.lastFollowedUpAt && (
-                        <span className="text-muted-foreground">Last sent {formatDateTime(f.lastFollowedUpAt)}</span>
+                        <span className="text-muted-foreground">Terakhir dikirim {formatDateTime(f.lastFollowedUpAt)}</span>
                       )}
                     </div>
                   </div>
@@ -130,7 +147,7 @@ export function FollowUpsPage() {
                           })
                         }
                       >
-                        <Send className="h-3.5 w-3.5" /> Log Sent
+                        <Send className="h-3.5 w-3.5" /> Catat Terkirim
                       </Button>
                       <Button
                         size="sm"
@@ -142,63 +159,64 @@ export function FollowUpsPage() {
                           })
                         }
                       >
-                        <Check className="h-3.5 w-3.5" /> Complete
+                        <Check className="h-3.5 w-3.5" /> Selesai
                       </Button>
                     </>
                   )}
-                  <Button size="icon" variant="ghost" onClick={() => void setArchived('followUps', f, true)}>
+                  <Button size="icon" variant="ghost" title="Arsipkan" onClick={() => void setArchived('followUps', f, true)}>
                     <Archive className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" onClick={() => void remove('followUps', f.id)}>
+                  <Button size="icon" variant="ghost" title="Hapus" onClick={() => void remove('followUps', f.id)}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Follow Up' : 'New Follow Up'}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Tindak Lanjut' : 'Tindak Lanjut Baru'}>
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Subject / Action</Label>
+            <Label>Subjek / Tindakan</Label>
             <Input required value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Contact Name</Label>
+              <Label>Nama Kontak</Label>
               <Input required value={contactName} onChange={(e) => setContactName(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label>Channel</Label>
+              <Label>Saluran</Label>
               <Select value={channel} onChange={(e) => setChannel(e.target.value as FollowUpChannel)}>
                 <option value="email">Email</option>
                 <option value="whatsapp">WhatsApp</option>
-                <option value="call">Phone Call</option>
-                <option value="meeting">Meeting</option>
-                <option value="other">Other</option>
+                <option value="call">Telepon</option>
+                <option value="meeting">Rapat</option>
+                <option value="other">Lainnya</option>
               </Select>
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label>Due At</Label>
+              <Label>Jatuh Tempo</Label>
               <Input type="datetime-local" required value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label>Status</Label>
               <Select value={status} onChange={(e) => setStatus(e.target.value as FollowUpStatus)}>
-                <option value="pending">Pending</option>
-                <option value="sent">Sent</option>
-                <option value="completed">Completed</option>
-                <option value="snoozed">Snoozed</option>
+                <option value="pending">Menunggu</option>
+                <option value="sent">Terkirim</option>
+                <option value="completed">Selesai</option>
+                <option value="snoozed">Ditunda</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Project</Label>
+              <Label>Proyek</Label>
               <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                <option value="">None</option>
+                <option value="">Tidak ada</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -208,14 +226,14 @@ export function FollowUpsPage() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Notes</Label>
+            <Label>Catatan</Label>
             <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">{editing ? 'Update' : 'Create Follow Up'}</Button>
+            <Button type="submit">{editing ? 'Perbarui' : 'Buat Tindak Lanjut'}</Button>
           </div>
         </form>
       </Modal>

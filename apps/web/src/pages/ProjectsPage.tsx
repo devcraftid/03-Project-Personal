@@ -82,18 +82,18 @@ export function ProjectsPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
-          <p className="text-sm text-muted-foreground">Group tasks, notes, and milestones into focused projects.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Proyek</h1>
+          <p className="text-sm text-muted-foreground">Kelompokkan tugas, catatan, dan pencapaian ke dalam proyek terfokus.</p>
         </div>
         <Button onClick={openNew}>
-          <Plus className="h-4 w-4" /> New Project
+          <Plus className="h-4 w-4" /> Proyek Baru
         </Button>
       </div>
 
       {projects.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            No projects yet. Create one to organize your work and life areas.
+            Belum ada proyek. Buat proyek untuk mengatur pekerjaan dan area hidup Anda.
           </CardContent>
         </Card>
       ) : (
@@ -102,6 +102,8 @@ export function ProjectsPage() {
             const st = statsByProject.get(proj.id) ?? { totalTasks: 0, doneTasks: 0, notesCount: 0 };
             const computedProgress =
               st.totalTasks > 0 ? Math.round((st.doneTasks / st.totalTasks) * 100) : proj.progress;
+            const statusLabel =
+              proj.status === 'active' ? 'Aktif' : proj.status === 'paused' ? 'Dijeda' : 'Selesai';
 
             return (
               <Card key={proj.id} className="hover:border-primary/40 transition-colors">
@@ -116,7 +118,7 @@ export function ProjectsPage() {
                     <div className="min-w-0">
                       <CardTitle className="truncate">{proj.name}</CardTitle>
                       <Badge variant="outline" className="mt-1">
-                        {proj.status}
+                        {statusLabel}
                       </Badge>
                     </div>
                   </div>
@@ -124,10 +126,10 @@ export function ProjectsPage() {
                     <Button size="sm" variant="ghost" onClick={() => openEdit(proj)}>
                       Edit
                     </Button>
-                    <Button size="icon" variant="ghost" onClick={() => void setArchived('projects', proj, true)}>
+                    <Button size="icon" variant="ghost" title="Arsipkan" onClick={() => void setArchived('projects', proj, true)}>
                       <Archive className="h-4 w-4" />
                     </Button>
-                    <Button size="icon" variant="ghost" onClick={() => void remove('projects', proj.id)}>
+                    <Button size="icon" variant="ghost" title="Hapus" onClick={() => void remove('projects', proj.id)}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
@@ -138,7 +140,7 @@ export function ProjectsPage() {
                   )}
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Progress</span>
+                      <span className="text-muted-foreground">Progres</span>
                       <span className="font-semibold">{computedProgress}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-muted overflow-hidden">
@@ -150,9 +152,9 @@ export function ProjectsPage() {
                   </div>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>
-                      {st.doneTasks}/{st.totalTasks} tasks • {st.notesCount} notes
+                      {st.doneTasks}/{st.totalTasks} tugas • {st.notesCount} catatan
                     </span>
-                    <span>{proj.deadline ? `Due ${formatDate(proj.deadline)}` : 'No deadline'}</span>
+                    <span>{proj.deadline ? `Tenggat ${formatDate(proj.deadline)}` : 'Tanpa tenggat'}</span>
                   </div>
                 </CardContent>
               </Card>
@@ -164,34 +166,36 @@ export function ProjectsPage() {
       <Modal
         open={Boolean(selectedProject)}
         onClose={() => setSelectedProject(null)}
-        title={selectedProject?.name || 'Project Details'}
+        title={selectedProject?.name || 'Detail Proyek'}
         maxWidthClass="max-w-xl"
       >
         {selectedProject && (
           <div className="space-y-4 text-sm">
-            <p className="text-muted-foreground">{selectedProject.description || 'No description provided.'}</p>
+            <p className="text-muted-foreground">{selectedProject.description || 'Belum ada deskripsi.'}</p>
             <div>
-              <h4 className="font-semibold mb-2">Linked Tasks</h4>
+              <h4 className="font-semibold mb-2">Tugas Terkait</h4>
               <div className="space-y-1.5">
                 {tasks.filter((t) => t.projectId === selectedProject.id).length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No tasks linked yet.</p>
+                  <p className="text-xs text-muted-foreground">Belum ada tugas yang tertaut.</p>
                 ) : (
                   tasks
                     .filter((t) => t.projectId === selectedProject.id)
                     .map((t) => (
                       <div key={t.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
                         <span className={t.status === 'done' ? 'line-through text-muted-foreground' : ''}>{t.title}</span>
-                        <Badge variant="secondary">{t.status}</Badge>
+                        <Badge variant="secondary">
+                          {t.status === 'done' ? 'Selesai' : t.status === 'in_progress' ? 'Dikerjakan' : 'Belum'}
+                        </Badge>
                       </div>
                     ))
                 )}
               </div>
             </div>
             <div>
-              <h4 className="font-semibold mb-2">Linked Notes</h4>
+              <h4 className="font-semibold mb-2">Catatan Terkait</h4>
               <div className="space-y-1.5">
                 {notes.filter((n) => n.projectId === selectedProject.id).length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No notes linked yet.</p>
+                  <p className="text-xs text-muted-foreground">Belum ada catatan yang tertaut.</p>
                 ) : (
                   notes
                     .filter((n) => n.projectId === selectedProject.id)
@@ -207,14 +211,14 @@ export function ProjectsPage() {
         )}
       </Modal>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Project' : 'New Project'}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Proyek' : 'Proyek Baru'}>
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="proj-name">Project Name</Label>
+            <Label htmlFor="proj-name">Nama Proyek</Label>
             <Input id="proj-name" required value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="proj-desc">Description</Label>
+            <Label htmlFor="proj-desc">Deskripsi</Label>
             <Textarea id="proj-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -225,19 +229,19 @@ export function ProjectsPage() {
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ProjectStatus)}
               >
-                <option value="active">Active</option>
-                <option value="paused">Paused</option>
-                <option value="completed">Completed</option>
+                <option value="active">Aktif</option>
+                <option value="paused">Dijeda</option>
+                <option value="completed">Selesai</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="proj-color">Color</Label>
+              <Label htmlFor="proj-color">Warna</Label>
               <Input id="proj-color" type="color" value={color} onChange={(e) => setColor(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="proj-deadline">Deadline</Label>
+              <Label htmlFor="proj-deadline">Tenggat Waktu</Label>
               <Input
                 id="proj-deadline"
                 type="date"
@@ -246,7 +250,7 @@ export function ProjectsPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="proj-progress">Manual Progress (%)</Label>
+              <Label htmlFor="proj-progress">Progres Manual (%)</Label>
               <Input
                 id="proj-progress"
                 type="number"
@@ -259,9 +263,9 @@ export function ProjectsPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">{editing ? 'Update Project' : 'Create Project'}</Button>
+            <Button type="submit">{editing ? 'Perbarui Proyek' : 'Buat Proyek'}</Button>
           </div>
         </form>
       </Modal>

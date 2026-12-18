@@ -44,25 +44,25 @@ export function ActivityPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Activity History</h1>
-          <p className="text-sm text-muted-foreground">Complete audit log of creations, edits, archives, and backups.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Riwayat Aktivitas</h1>
+          <p className="text-sm text-muted-foreground">Log audit lengkap untuk pembuatan, perubahan, arsip, dan cadangan data.</p>
         </div>
         <Select className="w-44" value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
-          <option value="all">All Actions</option>
-          <option value="create">Created</option>
-          <option value="update">Updated</option>
-          <option value="archive">Archived</option>
-          <option value="restore">Restored</option>
-          <option value="delete">Deleted</option>
-          <option value="export">Exported</option>
-          <option value="backup">Backup/Restore</option>
+          <option value="all">Semua Aktivitas</option>
+          <option value="create">Dibuat</option>
+          <option value="update">Diperbarui</option>
+          <option value="archive">Diarsipkan</option>
+          <option value="restore">Dipulihkan</option>
+          <option value="delete">Dihapus</option>
+          <option value="export">Diekspor</option>
+          <option value="backup">Cadangan/Pulihkan</option>
         </Select>
       </div>
 
       {combined.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            No activity recorded yet.
+            Belum ada aktivitas yang tercatat.
           </CardContent>
         </Card>
       ) : (

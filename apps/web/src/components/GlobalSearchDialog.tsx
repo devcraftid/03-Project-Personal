@@ -7,24 +7,25 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/db/dexie';
 
-const ENTITY_ROUTES: Partial<Record<SyncableEntityType, string>> = {
-  tasks: '/tasks',
-  calendarEvents: '/calendar',
-  notes: '/notes',
-  reminders: '/reminders',
-  projects: '/projects',
-  goals: '/goals',
-  habits: '/goals',
-  financeAccounts: '/finance',
-  financeTransactions: '/finance',
-  financeBudgets: '/finance',
-  documents: '/documents',
-  waitingItems: '/waiting',
-  followUps: '/follow-ups',
+const ENTITY_META: Partial<Record<SyncableEntityType, { route: string; label: string }>> = {
+  tasks: { route: '/tasks', label: 'Tugas' },
+  calendarEvents: { route: '/calendar', label: 'Kalender' },
+  notes: { route: '/notes', label: 'Catatan' },
+  reminders: { route: '/reminders', label: 'Pengingat' },
+  projects: { route: '/projects', label: 'Proyek' },
+  goals: { route: '/goals', label: 'Target' },
+  habits: { route: '/goals', label: 'Kebiasaan' },
+  financeAccounts: { route: '/finance', label: 'Akun Keuangan' },
+  financeTransactions: { route: '/finance', label: 'Transaksi' },
+  financeBudgets: { route: '/finance', label: 'Anggaran' },
+  documents: { route: '/documents', label: 'Dokumen' },
+  waitingItems: { route: '/waiting', label: 'Daftar Tunggu' },
+  followUps: { route: '/follow-ups', label: 'Tindak Lanjut' },
 };
 
 interface SearchHit {
   entityType: SyncableEntityType;
+  label: string;
   id: string;
   title: string;
   subtitle: string;
@@ -42,23 +43,25 @@ export function GlobalSearchDialog({ open, onClose }: { open: boolean; onClose: 
     if (!open || !user) return;
     let active = true;
     const load = async () => {
-      const types = Object.keys(ENTITY_ROUTES) as SyncableEntityType[];
+      const types = Object.keys(ENTITY_META) as SyncableEntityType[];
       const collected: SearchHit[] = [];
       for (const entityType of types) {
+        const meta = ENTITY_META[entityType]!;
         const rows = await db.getEntityTable(entityType).where('userId').equals(user.id).toArray();
         for (const row of rows) {
           if (row.deletedAt) continue;
-          const title = String(row.title || row.name || row.category || 'Untitled');
+          const title = String(row.title || row.name || row.category || 'Tanpa Judul');
           const subtitle = String(
             row.description || row.notes || row.content || row.waitingFor || row.contactName || row.category || '',
           ).slice(0, 100);
           collected.push({
             entityType,
+            label: meta.label,
             id: row.id,
             title,
             subtitle,
             isArchived: Boolean(row.isArchived),
-            route: row.isArchived ? '/archive' : ENTITY_ROUTES[entityType] || '/',
+            route: row.isArchived ? '/archive' : meta.route,
           });
         }
       }
@@ -83,7 +86,7 @@ export function GlobalSearchDialog({ open, onClose }: { open: boolean; onClose: 
     const q = query.trim().toLowerCase();
     if (!q) return allRecords.slice(0, 12);
     return allRecords
-      .filter((r) => `${r.title} ${r.subtitle} ${r.entityType}`.toLowerCase().includes(q))
+      .filter((r) => `${r.title} ${r.subtitle} ${r.label}`.toLowerCase().includes(q))
       .slice(0, 30);
   }, [allRecords, query]);
 
@@ -99,21 +102,23 @@ export function GlobalSearchDialog({ open, onClose }: { open: boolean; onClose: 
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search tasks, notes, events, projects, finance, documents..."
+            placeholder="Cari tugas, catatan, acara, proyek, keuangan, dokumen..."
             className="border-0 shadow-none focus-visible:ring-0 px-1"
           />
           <button
             type="button"
             onClick={onClose}
             className="rounded-lg p-1 text-muted-foreground hover:bg-accent"
-            aria-label="Close search"
+            aria-label="Tutup pencarian"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="max-h-96 overflow-y-auto p-2">
           {filtered.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">No matching items found offline or online.</p>
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              Tidak ada data yang cocok (offline maupun online).
+            </p>
           ) : (
             filtered.map((hit) => (
               <button
@@ -130,8 +135,8 @@ export function GlobalSearchDialog({ open, onClose }: { open: boolean; onClose: 
                   {hit.subtitle && <p className="truncate text-xs text-muted-foreground">{hit.subtitle}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {hit.isArchived && <Badge variant="warning">Archived</Badge>}
-                  <Badge variant="secondary">{hit.entityType}</Badge>
+                  {hit.isArchived && <Badge variant="warning">Diarsipkan</Badge>}
+                  <Badge variant="secondary">{hit.label}</Badge>
                 </div>
               </button>
             ))

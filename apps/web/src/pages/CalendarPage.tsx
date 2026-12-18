@@ -9,6 +9,13 @@ import { Modal } from '@/components/ui/modal';
 import { useEntityActions, useEntityList } from '@/hooks/useEntities';
 import { formatDateTime, toLocalDateTimeInput } from '@/lib/utils';
 
+const RECURRENCE_LABEL: Record<RecurrenceType, string> = {
+  none: 'Sekali',
+  daily: 'Harian',
+  weekly: 'Mingguan',
+  monthly: 'Bulanan',
+};
+
 export function CalendarPage() {
   const events = useEntityList('calendarEvents');
   const projects = useEntityList('projects');
@@ -28,7 +35,7 @@ export function CalendarPage() {
   const [startAt, setStartAt] = useState('');
   const [endAt, setEndAt] = useState('');
   const [allDay, setAllDay] = useState(false);
-  const [category, setCategory] = useState('General');
+  const [category, setCategory] = useState('Umum');
   const [color, setColor] = useState('#3b82f6');
   const [recurrence, setRecurrence] = useState<RecurrenceType>('none');
   const [projectId, setProjectId] = useState('');
@@ -37,7 +44,7 @@ export function CalendarPage() {
     const year = cursor.getFullYear();
     const month = cursor.getMonth();
     const firstDayOfMonth = new Date(year, month, 1);
-    const startOffset = (firstDayOfMonth.getDay() + 6) % 7; // Monday first
+    const startOffset = (firstDayOfMonth.getDay() + 6) % 7; // Senin pertama
     const gridStart = new Date(year, month, 1 - startOffset);
 
     const cells: Date[] = [];
@@ -55,7 +62,7 @@ export function CalendarPage() {
     setStartAt(`${dayStr}T09:00`);
     setEndAt(`${dayStr}T10:00`);
     setAllDay(false);
-    setCategory('General');
+    setCategory('Umum');
     setColor('#3b82f6');
     setRecurrence('none');
     setProjectId('');
@@ -108,11 +115,11 @@ export function CalendarPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Calendar & Schedule</h1>
-          <p className="text-sm text-muted-foreground">Plan your time, meetings, and recurring schedules.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Kalender &amp; Jadwal</h1>
+          <p className="text-sm text-muted-foreground">Rencanakan waktu, pertemuan, dan jadwal berulang Anda.</p>
         </div>
         <Button onClick={() => openNew()}>
-          <Plus className="h-4 w-4" /> New Event
+          <Plus className="h-4 w-4" /> Acara Baru
         </Button>
       </div>
 
@@ -120,7 +127,7 @@ export function CalendarPage() {
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle>
-              {cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+              {cursor.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
             </CardTitle>
             <div className="flex items-center gap-1">
               <Button
@@ -139,7 +146,7 @@ export function CalendarPage() {
                   setSelectedDay(now.toISOString().slice(0, 10));
                 }}
               >
-                Today
+                Hari Ini
               </Button>
               <Button
                 size="icon"
@@ -152,7 +159,7 @@ export function CalendarPage() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-7 text-center text-xs font-medium text-muted-foreground mb-2">
-              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+              {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => (
                 <div key={d} className="py-1">
                   {d}
                 </div>
@@ -190,7 +197,7 @@ export function CalendarPage() {
                         </div>
                       ))}
                       {dayEvents.length > 2 && (
-                        <span className="text-[10px] text-muted-foreground">+{dayEvents.length - 2} more</span>
+                        <span className="text-[10px] text-muted-foreground">+{dayEvents.length - 2} lagi</span>
                       )}
                     </div>
                   </button>
@@ -204,12 +211,12 @@ export function CalendarPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle>Agenda: {selectedDay}</CardTitle>
             <Button size="sm" variant="outline" onClick={() => openNew(selectedDay)}>
-              <Plus className="h-3.5 w-3.5" /> Add
+              <Plus className="h-3.5 w-3.5" /> Tambah
             </Button>
           </CardHeader>
           <CardContent className="space-y-3">
             {selectedDayEvents.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">No events on this day.</p>
+              <p className="text-sm text-muted-foreground py-8 text-center">Tidak ada acara pada hari ini.</p>
             ) : (
               selectedDayEvents.map((ev) => (
                 <div key={ev.id} className="rounded-xl border p-3 space-y-2">
@@ -223,7 +230,7 @@ export function CalendarPage() {
                         size="icon"
                         variant="ghost"
                         onClick={() => void setArchived('calendarEvents', ev, true)}
-                        title="Archive"
+                        title="Arsipkan"
                       >
                         <Archive className="h-3.5 w-3.5" />
                       </Button>
@@ -231,7 +238,7 @@ export function CalendarPage() {
                         size="icon"
                         variant="ghost"
                         onClick={() => void remove('calendarEvents', ev.id)}
-                        title="Delete"
+                        title="Hapus"
                       >
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
@@ -244,7 +251,7 @@ export function CalendarPage() {
                   )}
                   <div className="flex items-center gap-1.5">
                     <Badge variant="secondary">{ev.category}</Badge>
-                    {ev.recurrence !== 'none' && <Badge variant="outline">{ev.recurrence}</Badge>}
+                    {ev.recurrence !== 'none' && <Badge variant="outline">{RECURRENCE_LABEL[ev.recurrence]}</Badge>}
                   </div>
                 </div>
               ))
@@ -253,15 +260,15 @@ export function CalendarPage() {
         </Card>
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Event' : 'New Event'}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Acara' : 'Acara Baru'}>
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="ev-title">Event Title</Label>
+            <Label htmlFor="ev-title">Judul Acara</Label>
             <Input id="ev-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="ev-start">Start</Label>
+              <Label htmlFor="ev-start">Mulai</Label>
               <Input
                 id="ev-start"
                 type="datetime-local"
@@ -271,7 +278,7 @@ export function CalendarPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ev-end">End</Label>
+              <Label htmlFor="ev-end">Selesai</Label>
               <Input
                 id="ev-end"
                 type="datetime-local"
@@ -283,32 +290,32 @@ export function CalendarPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="ev-cat">Category</Label>
+              <Label htmlFor="ev-cat">Kategori</Label>
               <Input id="ev-cat" value={category} onChange={(e) => setCategory(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ev-color">Color</Label>
+              <Label htmlFor="ev-color">Warna</Label>
               <Input id="ev-color" type="color" value={color} onChange={(e) => setColor(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="ev-rec">Recurrence</Label>
+              <Label htmlFor="ev-rec">Pengulangan</Label>
               <Select
                 id="ev-rec"
                 value={recurrence}
                 onChange={(e) => setRecurrence(e.target.value as RecurrenceType)}
               >
-                <option value="none">None</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
+                <option value="none">Tidak berulang</option>
+                <option value="daily">Harian</option>
+                <option value="weekly">Mingguan</option>
+                <option value="monthly">Bulanan</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ev-proj">Project</Label>
+              <Label htmlFor="ev-proj">Proyek</Label>
               <Select id="ev-proj" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                <option value="">None</option>
+                <option value="">Tidak ada</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -318,22 +325,22 @@ export function CalendarPage() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ev-loc">Location</Label>
+            <Label htmlFor="ev-loc">Lokasi</Label>
             <Input id="ev-loc" value={location} onChange={(e) => setLocation(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ev-desc">Notes</Label>
+            <Label htmlFor="ev-desc">Catatan</Label>
             <Textarea id="ev-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
-            All day event
+            Acara seharian penuh
           </label>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">{editing ? 'Update Event' : 'Create Event'}</Button>
+            <Button type="submit">{editing ? 'Simpan Acara' : 'Buat Acara'}</Button>
           </div>
         </form>
       </Modal>

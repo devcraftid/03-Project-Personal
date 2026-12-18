@@ -98,7 +98,7 @@ export function AppLayout() {
   }, []);
 
   const SidebarContent = (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col pt-safe">
       <div className="flex items-center justify-between px-4 py-4 border-b">
         <div className="flex items-center gap-2.5">
           <img
@@ -192,7 +192,7 @@ export function AppLayout() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-card/90 backdrop-blur px-3 sm:px-4 lg:px-6">
+        <header className="sticky top-0 z-30 flex min-h-14 pt-safe items-center justify-between gap-2 border-b bg-card/90 backdrop-blur px-3 sm:px-4 lg:px-6">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <Button
               variant="ghost"

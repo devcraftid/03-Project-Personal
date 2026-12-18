@@ -10,18 +10,18 @@ import { db } from '@/db/dexie';
 import { formatDateTime } from '@/lib/utils';
 
 const MODULE_MAP: { type: SyncableEntityType; label: string; route: string }[] = [
-  { type: 'tasks', label: 'Tasks', route: '/tasks' },
-  { type: 'calendarEvents', label: 'Calendar', route: '/calendar' },
-  { type: 'notes', label: 'Notes', route: '/notes' },
-  { type: 'reminders', label: 'Reminders', route: '/reminders' },
-  { type: 'projects', label: 'Projects', route: '/projects' },
-  { type: 'goals', label: 'Goals', route: '/goals' },
-  { type: 'habits', label: 'Habits', route: '/goals' },
-  { type: 'financeAccounts', label: 'Finance Account', route: '/finance' },
-  { type: 'financeTransactions', label: 'Transaction', route: '/finance' },
-  { type: 'documents', label: 'Documents', route: '/documents' },
-  { type: 'waitingItems', label: 'Waiting List', route: '/waiting' },
-  { type: 'followUps', label: 'Follow Up', route: '/follow-ups' },
+  { type: 'tasks', label: 'Tugas', route: '/tasks' },
+  { type: 'calendarEvents', label: 'Kalender', route: '/calendar' },
+  { type: 'notes', label: 'Catatan', route: '/notes' },
+  { type: 'reminders', label: 'Pengingat', route: '/reminders' },
+  { type: 'projects', label: 'Proyek', route: '/projects' },
+  { type: 'goals', label: 'Target', route: '/goals' },
+  { type: 'habits', label: 'Kebiasaan', route: '/goals' },
+  { type: 'financeAccounts', label: 'Akun Keuangan', route: '/finance' },
+  { type: 'financeTransactions', label: 'Transaksi', route: '/finance' },
+  { type: 'documents', label: 'Dokumen', route: '/documents' },
+  { type: 'waitingItems', label: 'Daftar Tunggu', route: '/waiting' },
+  { type: 'followUps', label: 'Tindak Lanjut', route: '/follow-ups' },
 ];
 
 export function SearchPage() {
@@ -74,8 +74,8 @@ export function SearchPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Global Search</h1>
-        <p className="text-sm text-muted-foreground">Instant full-text search across all your offline and synced data.</p>
+        <h1 className="text-2xl font-bold tracking-tight">Pencarian Global</h1>
+        <p className="text-sm text-muted-foreground">Pencarian teks instan di seluruh data offline dan tersinkronisasi Anda.</p>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
@@ -83,7 +83,7 @@ export function SearchPage() {
           <Search className="h-4 w-4 absolute left-3 top-2.5 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Search anything..."
+            placeholder="Cari apa saja..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -93,7 +93,7 @@ export function SearchPage() {
           onChange={(e) => setModuleFilter(e.target.value)}
           className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
         >
-          <option value="all">All Modules</option>
+          <option value="all">Semua Modul</option>
           {MODULE_MAP.map((m) => (
             <option key={m.type} value={m.type}>
               {m.label}
@@ -106,7 +106,7 @@ export function SearchPage() {
         {filtered.length === 0 ? (
           <Card>
             <CardContent className="py-10 text-center text-sm text-muted-foreground">
-              No matching records found.
+              Tidak ada data yang cocok ditemukan.
             </CardContent>
           </Card>
         ) : (
@@ -120,7 +120,7 @@ export function SearchPage() {
                     <p className="text-[11px] text-muted-foreground mt-1">{formatDateTime(item.updatedAt)}</p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {item.isArchived && <Badge variant="warning">Archived</Badge>}
+                    {item.isArchived && <Badge variant="warning">Diarsipkan</Badge>}
                     <Badge variant="secondary">{item.label}</Badge>
                   </div>
                 </CardContent>

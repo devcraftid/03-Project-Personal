@@ -46,7 +46,7 @@ export function BackupPage() {
           `mylife-backup-${new Date().toISOString().slice(0, 10)}.json`,
           'application/json',
         );
-        setStatus('Full server backup exported with SHA-256 checksum.');
+        setStatus('Cadangan penuh server berhasil diekspor dengan checksum SHA-256.');
       } else {
         const data: Record<string, unknown[]> = {};
         for (const t of SYNCABLE_ENTITY_TYPES) {
@@ -67,10 +67,10 @@ export function BackupPage() {
           `mylife-offline-backup-${new Date().toISOString().slice(0, 10)}.json`,
           'application/json',
         );
-        setStatus('Offline IndexedDB backup exported.');
+        setStatus('Cadangan offline IndexedDB berhasil diekspor.');
       }
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Export failed');
+      setStatus(err instanceof Error ? err.message : 'Ekspor gagal');
     } finally {
       setBusy(false);
     }
@@ -82,11 +82,11 @@ export function BackupPage() {
       (r) => !r.deletedAt,
     );
     if (rows.length === 0) {
-      setStatus(`No records in ${entityType} to export.`);
+      setStatus(`Tidak ada data di ${entityType} untuk diekspor.`);
       return;
     }
     downloadFile(toCsv(rows), `mylife-${entityType}-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv');
-    setStatus(`Exported ${rows.length} ${entityType} rows to CSV.`);
+    setStatus(`Berhasil mengekspor ${rows.length} baris ${entityType} ke CSV.`);
   };
 
   const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -98,7 +98,7 @@ export function BackupPage() {
       const text = await file.text();
       const parsed = JSON.parse(text);
       if (parsed.version !== 1 || !parsed.data) {
-        throw new Error('Invalid MyLife backup JSON format');
+        throw new Error('Format JSON cadangan MyLife tidak valid');
       }
       if (navigator.onLine) {
         const res = await backupApi.restoreJson({
@@ -107,12 +107,12 @@ export function BackupPage() {
           data: parsed.data,
         });
         await triggerSync(true);
-        setStatus(`Restored ${res.restoredCount} records to your account and synced locally.`);
+        setStatus(`Berhasil memulihkan ${res.restoredCount} data ke akun Anda dan disinkronkan secara lokal.`);
       } else {
-        throw new Error('Connect to the internet to restore a full backup securely.');
+        throw new Error('Hubungkan ke internet untuk memulihkan cadangan penuh dengan aman.');
       }
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Restore failed');
+      setStatus(err instanceof Error ? err.message : 'Pemulihan gagal');
     } finally {
       setBusy(false);
       e.target.value = '';
@@ -122,8 +122,8 @@ export function BackupPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Data Export & Backup</h1>
-        <p className="text-sm text-muted-foreground">Download portable JSON backups, restore data, or export spreadsheets.</p>
+        <h1 className="text-2xl font-bold tracking-tight">Ekspor & Cadangan Data</h1>
+        <p className="text-sm text-muted-foreground">Unduh cadangan JSON portabel, pulihkan data, atau ekspor spreadsheet.</p>
       </div>
 
       {status && (
@@ -134,18 +134,18 @@ export function BackupPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-primary" /> Full Account Backup (JSON)
+              <ShieldCheck className="h-5 w-5 text-primary" /> Cadangan Akun Penuh (JSON)
             </CardTitle>
             <CardDescription>
-              Includes all 14 modules with relationships, tags, and SHA-256 checksum. Works online and offline.
+              Mencakup seluruh 14 modul beserta relasi, tag, dan checksum SHA-256. Berfungsi online maupun offline.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
             <Button onClick={() => void exportFullJson()} disabled={busy}>
-              <Download className="h-4 w-4" /> Export Full Backup
+              <Download className="h-4 w-4" /> Ekspor Cadangan Penuh
             </Button>
             <label className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium cursor-pointer hover:bg-accent">
-              <Upload className="h-4 w-4" /> Restore from JSON
+              <Upload className="h-4 w-4" /> Pulihkan dari JSON
               <input type="file" accept="application/json" className="hidden" onChange={handleRestoreFile} />
             </label>
           </CardContent>
@@ -154,20 +154,20 @@ export function BackupPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <FileSpreadsheet className="h-5 w-5 text-emerald-500" /> CSV Module Exports
+              <FileSpreadsheet className="h-5 w-5 text-emerald-500" /> Ekspor Modul CSV
             </CardTitle>
-            <CardDescription>Export individual tables for Excel, Google Sheets, or accounting review.</CardDescription>
+            <CardDescription>Ekspor tabel individual untuk Excel, Google Sheets, atau pemeriksaan keuangan.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {(
               [
-                ['tasks', 'Tasks CSV'],
-                ['financeTransactions', 'Transactions CSV'],
-                ['notes', 'Notes CSV'],
-                ['calendarEvents', 'Calendar CSV'],
-                ['goals', 'Goals CSV'],
-                ['waitingItems', 'Waiting List CSV'],
-                ['followUps', 'Follow Ups CSV'],
+                ['tasks', 'CSV Tugas'],
+                ['financeTransactions', 'CSV Transaksi'],
+                ['notes', 'CSV Catatan'],
+                ['calendarEvents', 'CSV Kalender'],
+                ['goals', 'CSV Target'],
+                ['waitingItems', 'CSV Daftar Tunggu'],
+                ['followUps', 'CSV Tindak Lanjut'],
               ] as const
             ).map(([type, label]) => (
               <Button key={type} variant="outline" size="sm" onClick={() => void exportCsvModule(type)}>

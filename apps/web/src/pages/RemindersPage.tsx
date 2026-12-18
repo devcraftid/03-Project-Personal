@@ -163,12 +163,29 @@ export function RemindersPage() {
       {reminders.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            No reminders scheduled yet.
+            Belum ada pengingat yang dijadwalkan.
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-2.5">
-          {reminders.map((rem) => (
+          {reminders.map((rem) => {
+            const statusLabel =
+              rem.status === 'triggered'
+                ? 'Berbunyi'
+                : rem.status === 'completed'
+                  ? 'Selesai'
+                  : rem.status === 'snoozed'
+                    ? 'Ditunda'
+                    : 'Menunggu';
+            const repeatLabel =
+              rem.repeat === 'daily'
+                ? 'Harian'
+                : rem.repeat === 'weekly'
+                  ? 'Mingguan'
+                  : rem.repeat === 'monthly'
+                    ? 'Bulanan'
+                    : rem.repeat;
+            return (
             <Card key={rem.id}>
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3 cursor-pointer" onClick={() => openEdit(rem)}>
@@ -189,9 +206,9 @@ export function RemindersPage() {
                               : 'secondary'
                         }
                       >
-                        {rem.status}
+                        {statusLabel}
                       </Badge>
-                      {rem.repeat !== 'none' && <Badge variant="outline">{rem.repeat}</Badge>}
+                      {rem.repeat !== 'none' && <Badge variant="outline">{repeatLabel}</Badge>}
                     </div>
                   </div>
                 </div>
@@ -202,39 +219,40 @@ export function RemindersPage() {
                         <Clock className="h-3.5 w-3.5" /> +15m
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => void snooze(rem, 60)}>
-                        +1h
+                        +1j
                       </Button>
                       <Button size="sm" variant="default" onClick={() => void complete(rem)}>
-                        <Check className="h-3.5 w-3.5" /> Done
+                        <Check className="h-3.5 w-3.5" /> Selesai
                       </Button>
                     </>
                   )}
-                  <Button size="icon" variant="ghost" onClick={() => void setArchived('reminders', rem, true)}>
+                  <Button size="icon" variant="ghost" title="Arsipkan" onClick={() => void setArchived('reminders', rem, true)}>
                     <Archive className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" onClick={() => void remove('reminders', rem.id)}>
+                  <Button size="icon" variant="ghost" title="Hapus" onClick={() => void remove('reminders', rem.id)}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Reminder' : 'New Reminder'}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Pengingat' : 'Pengingat Baru'}>
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="rem-title">Title</Label>
+            <Label htmlFor="rem-title">Judul</Label>
             <Input id="rem-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="rem-msg">Message</Label>
+            <Label htmlFor="rem-msg">Pesan</Label>
             <Textarea id="rem-msg" value={message} onChange={(e) => setMessage(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="rem-at">Remind At</Label>
+              <Label htmlFor="rem-at">Ingatkan Pada</Label>
               <Input
                 id="rem-at"
                 type="datetime-local"
@@ -244,34 +262,34 @@ export function RemindersPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="rem-rep">Repeat</Label>
+              <Label htmlFor="rem-rep">Ulangi</Label>
               <Select id="rem-rep" value={repeat} onChange={(e) => setRepeat(e.target.value as RecurrenceType)}>
-                <option value="none">One-time</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
+                <option value="none">Sekali</option>
+                <option value="daily">Harian</option>
+                <option value="weekly">Mingguan</option>
+                <option value="monthly">Bulanan</option>
               </Select>
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="rem-type">Category</Label>
+            <Label htmlFor="rem-type">Kategori</Label>
             <Select
               id="rem-type"
               value={entityType}
               onChange={(e) => setEntityType(e.target.value as ReminderEntityType)}
             >
-              <option value="general">General</option>
-              <option value="task">Task</option>
-              <option value="event">Calendar Event</option>
-              <option value="followup">Follow Up</option>
-              <option value="finance">Finance Bill</option>
+              <option value="general">Umum</option>
+              <option value="task">Tugas</option>
+              <option value="event">Jadwal Kalender</option>
+              <option value="followup">Tindak Lanjut</option>
+              <option value="finance">Tagihan Keuangan</option>
             </Select>
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">{editing ? 'Update' : 'Create Reminder'}</Button>
+            <Button type="submit">{editing ? 'Perbarui' : 'Buat Pengingat'}</Button>
           </div>
         </form>
       </Modal>

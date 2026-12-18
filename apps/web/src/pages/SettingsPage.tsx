@@ -82,33 +82,33 @@ export function SettingsPage() {
       }
       setCurrentPassword('');
       setNewPassword('');
-      setPwMsg('Password updated and old sessions revoked.');
+      setPwMsg('Kata sandi diperbarui dan sesi lama dicabut.');
     } catch (err) {
-      setPwMsg(err instanceof Error ? err.message : 'Failed to change password');
+      setPwMsg(err instanceof Error ? err.message : 'Gagal mengubah kata sandi');
     }
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Settings & Sync Engine</h1>
-        <p className="text-sm text-muted-foreground">Manage your profile, theme, security, and offline synchronization queue.</p>
+        <h1 className="text-2xl font-bold tracking-tight">Pengaturan & Sinkronisasi</h1>
+        <p className="text-sm text-muted-foreground">Kelola profil, tema, keamanan, dan antrean sinkronisasi offline Anda.</p>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Profile & Preferences</CardTitle>
+            <CardTitle>Profil & Preferensi</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={saveProfile} className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Name</Label>
+                <Label>Nama</Label>
                 <Input value={name} onChange={(e) => setName(e.target.value)} required />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Currency</Label>
+                  <Label>Mata Uang</Label>
                   <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
                     <option value="IDR">IDR</option>
                     <option value="USD">USD</option>
@@ -117,7 +117,7 @@ export function SettingsPage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Theme</Label>
+                  <Label>Tema</Label>
                   <Select
                     value={theme}
                     onChange={(e) => {
@@ -125,14 +125,14 @@ export function SettingsPage() {
                       setTheme(next);
                     }}
                   >
-                    <option value="system">System</option>
-                    <option value="light">Light</option>
-                    <option value="dark">Dark</option>
+                    <option value="system">Ikuti Sistem</option>
+                    <option value="light">Terang</option>
+                    <option value="dark">Gelap</option>
                   </Select>
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>Timezone</Label>
+                <Label>Zona Waktu</Label>
                 <Input value={timezone} onChange={(e) => setTimezone(e.target.value)} />
               </div>
               <div className="rounded-xl border p-3 space-y-3">
@@ -190,7 +190,7 @@ export function SettingsPage() {
               </div>
               {msg && <p className="text-xs text-emerald-600 dark:text-emerald-400">{msg}</p>}
               <Button type="submit">
-                <Save className="h-4 w-4" /> Save Preferences
+                <Save className="h-4 w-4" /> Simpan Preferensi
               </Button>
             </form>
           </CardContent>
@@ -199,14 +199,14 @@ export function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-primary" /> Security & Password
+              <Shield className="h-4 w-4 text-primary" /> Keamanan & Kata Sandi
             </CardTitle>
-            <CardDescription>Changing your password invalidates all other active sessions.</CardDescription>
+            <CardDescription>Mengubah kata sandi akan mengeluarkan semua sesi aktif lainnya.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handlePasswordChange} className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Current Password</Label>
+                <Label>Kata Sandi Saat Ini</Label>
                 <Input
                   type="password"
                   required
@@ -215,7 +215,7 @@ export function SettingsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>New Password (min 8 characters)</Label>
+                <Label>Kata Sandi Baru (min. 8 karakter)</Label>
                 <Input
                   type="password"
                   required
@@ -226,7 +226,7 @@ export function SettingsPage() {
               </div>
               {pwMsg && <p className="text-xs text-primary">{pwMsg}</p>}
               <Button type="submit" variant="outline">
-                Update Password
+                Perbarui Kata Sandi
               </Button>
             </form>
           </CardContent>
@@ -237,27 +237,27 @@ export function SettingsPage() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Offline Sync Engine Inspector</CardTitle>
+            <CardTitle>Inspektor Sinkronisasi Offline</CardTitle>
             <CardDescription>
-              Status: {isOnline ? 'Online' : 'Offline'} • Queued mutations: {pendingCount} • Last synced:{' '}
-              {lastSyncedAt ? formatDateTime(lastSyncedAt) : 'Never'}
+              Status: {isOnline ? 'Online' : 'Offline'} • Antrean perubahan: {pendingCount} • Terakhir sinkron:{' '}
+              {lastSyncedAt ? formatDateTime(lastSyncedAt) : 'Belum pernah'}
             </CardDescription>
           </div>
           <Button size="sm" onClick={() => void triggerSync(true)} disabled={isSyncing}>
-            <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} /> Sync Now
+            <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} /> Sinkronkan Sekarang
           </Button>
         </CardHeader>
         <CardContent className="space-y-4">
           {lastError && (
             <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              Last sync error: {lastError}
+              Kesalahan sinkronisasi terakhir: {lastError}
             </div>
           )}
 
           {conflicts.length > 0 && (
             <div className="space-y-2">
               <h4 className="text-sm font-semibold flex items-center gap-1.5 text-amber-500">
-                <AlertTriangle className="h-4 w-4" /> Sync Conflicts ({conflicts.length})
+                <AlertTriangle className="h-4 w-4" /> Konflik Sinkronisasi ({conflicts.length})
               </h4>
               {conflicts.map((c) => (
                 <div key={c.id} className="rounded-xl border border-amber-500/40 p-3 space-y-2 text-xs">
@@ -271,13 +271,13 @@ export function SettingsPage() {
                         variant="outline"
                         onClick={() => user && void resolveSyncConflict(user.id, c.id, 'server')}
                       >
-                        Keep Server
+                        Gunakan Server
                       </Button>
                       <Button
                         size="sm"
                         onClick={() => user && void resolveSyncConflict(user.id, c.id, 'local')}
                       >
-                        Keep Mine
+                        Gunakan Lokal
                       </Button>
                     </div>
                   </div>
@@ -288,10 +288,10 @@ export function SettingsPage() {
 
           <div className="space-y-1.5">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Pending Sync Queue ({queueItems.length})
+              Antrean Sinkronisasi ({queueItems.length})
             </h4>
             {queueItems.length === 0 ? (
-              <p className="text-xs text-muted-foreground">All local changes are synchronized with PostgreSQL.</p>
+              <p className="text-xs text-muted-foreground">Semua perubahan lokal telah tersinkronisasi dengan Neon PostgreSQL.</p>
             ) : (
               queueItems.map((q) => (
                 <div key={q.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
@@ -301,7 +301,7 @@ export function SettingsPage() {
                   <div className="flex items-center gap-2">
                     {q.lastError && <span className="text-destructive">{q.lastError}</span>}
                     <Badge variant={q.status === 'conflict' || q.status === 'failed' ? 'destructive' : 'secondary'}>
-                      {q.status} (tries: {q.attempts})
+                      {q.status} (percobaan: {q.attempts})
                     </Badge>
                   </div>
                 </div>

@@ -84,16 +84,16 @@ export function NotesPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Notes & Memo</h1>
-          <p className="text-sm text-muted-foreground">Capture ideas, meeting memos, and personal knowledge offline.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Catatan &amp; Memo</h1>
+          <p className="text-sm text-muted-foreground">Simpan ide, memo rapat, dan catatan pribadi secara offline.</p>
         </div>
         <Button onClick={openNew}>
-          <Plus className="h-4 w-4" /> New Note
+          <Plus className="h-4 w-4" /> Catatan Baru
         </Button>
       </div>
 
       <Input
-        placeholder="Search notes by title, content, or tag..."
+        placeholder="Cari catatan berdasarkan judul, isi, atau tag..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className="max-w-md"
@@ -102,7 +102,7 @@ export function NotesPage() {
       {sorted.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            No notes yet. Create your first memo!
+            Belum ada catatan. Buat memo pertama Anda!
           </CardContent>
         </Card>
       ) : (
@@ -121,7 +121,7 @@ export function NotesPage() {
                     size="icon"
                     variant="ghost"
                     onClick={() => void save('notes', { ...note, isPinned: !note.isPinned })}
-                    title={note.isPinned ? 'Unpin' : 'Pin'}
+                    title={note.isPinned ? 'Lepas sematan' : 'Sematkan'}
                   >
                     <Pin className={`h-3.5 w-3.5 ${note.isPinned ? 'text-primary fill-primary' : ''}`} />
                   </Button>
@@ -129,7 +129,7 @@ export function NotesPage() {
                     size="icon"
                     variant="ghost"
                     onClick={() => void setArchived('notes', note, true)}
-                    title="Archive"
+                    title="Arsipkan"
                   >
                     <Archive className="h-3.5 w-3.5" />
                   </Button>
@@ -137,14 +137,14 @@ export function NotesPage() {
                     size="icon"
                     variant="ghost"
                     onClick={() => void remove('notes', note.id)}
-                    title="Delete"
+                    title="Hapus"
                   >
                     <Trash2 className="h-3.5 w-3.5 text-destructive" />
                   </Button>
                 </div>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col justify-between gap-3 cursor-pointer" onClick={() => openEdit(note)}>
-                <p className="text-sm text-muted-foreground whitespace-pre-wrap line-clamp-5">{note.content || 'Empty note'}</p>
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap line-clamp-5">{note.content || 'Catatan kosong'}</p>
                 <div className="space-y-2">
                   {note.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1">
@@ -155,7 +155,7 @@ export function NotesPage() {
                       ))}
                     </div>
                   )}
-                  <p className="text-[11px] text-muted-foreground">Updated {formatDateTime(note.updatedAt)}</p>
+                  <p className="text-[11px] text-muted-foreground">Diperbarui {formatDateTime(note.updatedAt)}</p>
                 </div>
               </CardContent>
             </Card>
@@ -163,37 +163,37 @@ export function NotesPage() {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Note' : 'New Note'} maxWidthClass="max-w-2xl">
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Catatan' : 'Catatan Baru'} maxWidthClass="max-w-2xl">
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="note-title">Title</Label>
+            <Label htmlFor="note-title">Judul</Label>
             <Input id="note-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="note-content">Content</Label>
+            <Label htmlFor="note-content">Isi Catatan</Label>
             <Textarea
               id="note-content"
               rows={8}
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="Write your note or memo..."
+              placeholder="Tulis catatan atau memo Anda..."
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="note-color">Color Accent</Label>
+              <Label htmlFor="note-color">Warna Kartu</Label>
               <Select id="note-color" value={color} onChange={(e) => setColor(e.target.value)}>
                 <option value="default">Default</option>
-                <option value="sky">Sky</option>
-                <option value="amber">Amber</option>
-                <option value="emerald">Emerald</option>
-                <option value="rose">Rose</option>
+                <option value="sky">Biru Langit</option>
+                <option value="amber">Kuning Amber</option>
+                <option value="emerald">Hijau Zamrud</option>
+                <option value="rose">Merah Mawar</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="note-proj">Project</Label>
+              <Label htmlFor="note-proj">Proyek</Label>
               <Select id="note-proj" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                <option value="">None</option>
+                <option value="">Tidak ada</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -202,10 +202,10 @@ export function NotesPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="note-tags">Tags</Label>
+              <Label htmlFor="note-tags">Tag</Label>
               <Input
                 id="note-tags"
-                placeholder="ideas, journal"
+                placeholder="ide, jurnal"
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
               />
@@ -213,13 +213,13 @@ export function NotesPage() {
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={isPinned} onChange={(e) => setIsPinned(e.target.checked)} />
-            Pin this note to top
+            Sematkan catatan ini ke atas
           </label>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">{editing ? 'Update Note' : 'Save Note'}</Button>
+            <Button type="submit">{editing ? 'Simpan Perubahan' : 'Simpan Catatan'}</Button>
           </div>
         </form>
       </Modal>

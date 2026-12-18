@@ -27,8 +27,8 @@ function AppRoutes() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
-        Loading MyLife...
+      <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground pt-safe pb-safe">
+        Memuat MyLife...
       </div>
     );
   }

@@ -34,7 +34,7 @@ export function GoalsHabitsPage() {
   const [editingGoal, setEditingGoal] = useState<GoalEntity | null>(null);
   const [gTitle, setGTitle] = useState('');
   const [gDesc, setGDesc] = useState('');
-  const [gCat, setGCat] = useState('Personal');
+  const [gCat, setGCat] = useState('Pribadi');
   const [gTarget, setGTarget] = useState(100);
   const [gCurrent, setGCurrent] = useState(0);
   const [gUnit, setGUnit] = useState('%');
@@ -166,24 +166,25 @@ export function GoalsHabitsPage() {
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Goals & Habits</h1>
-            <p className="text-sm text-muted-foreground">Track measurable milestones and daily habit streaks.</p>
+            <h1 className="text-2xl font-bold tracking-tight">Target & Kebiasaan</h1>
+            <p className="text-sm text-muted-foreground">Pantau target terukur dan rangkaian kebiasaan harian Anda.</p>
           </div>
           <Button onClick={openNewGoal}>
-            <Plus className="h-4 w-4" /> New Goal
+            <Plus className="h-4 w-4" /> Target Baru
           </Button>
         </div>
 
         {goals.length === 0 ? (
           <Card>
             <CardContent className="py-10 text-center text-sm text-muted-foreground">
-              No goals yet. Define your next target!
+              Belum ada target. Tetapkan target berikutnya!
             </CardContent>
           </Card>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {goals.map((g) => {
               const pct = g.targetValue > 0 ? Math.min(100, Math.round((g.currentValue / g.targetValue) * 100)) : 0;
+              const gStatusLabel = g.status === 'active' ? 'Aktif' : g.status === 'completed' ? 'Tercapai' : 'Dijeda';
               return (
                 <Card key={g.id}>
                   <CardHeader className="pb-2 flex flex-row items-start justify-between gap-2">
@@ -194,14 +195,14 @@ export function GoalsHabitsPage() {
                       </CardTitle>
                       <div className="flex items-center gap-1.5 mt-1.5">
                         <Badge variant="secondary">{g.category}</Badge>
-                        <Badge variant="outline">{g.status}</Badge>
+                        <Badge variant="outline">{gStatusLabel}</Badge>
                       </div>
                     </div>
                     <div className="flex items-center gap-0.5 shrink-0">
-                      <Button size="icon" variant="ghost" onClick={() => void setArchived('goals', g, true)}>
+                      <Button size="icon" variant="ghost" title="Arsipkan" onClick={() => void setArchived('goals', g, true)}>
                         <Archive className="h-4 w-4" />
                       </Button>
-                      <Button size="icon" variant="ghost" onClick={() => void remove('goals', g.id)}>
+                      <Button size="icon" variant="ghost" title="Hapus" onClick={() => void remove('goals', g.id)}>
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
@@ -220,7 +221,7 @@ export function GoalsHabitsPage() {
                     </div>
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground">
-                        {g.deadline ? `Due ${formatDate(g.deadline)}` : 'No deadline'}
+                        {g.deadline ? `Tenggat ${formatDate(g.deadline)}` : 'Tanpa tenggat'}
                       </span>
                       <div className="flex gap-1">
                         <Button
@@ -248,21 +249,23 @@ export function GoalsHabitsPage() {
       {/* Habits Section */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Daily & Weekly Habits</h2>
+          <h2 className="text-xl font-semibold">Kebiasaan Harian & Mingguan</h2>
           <Button variant="outline" onClick={openNewHabit}>
-            <Plus className="h-4 w-4" /> New Habit
+            <Plus className="h-4 w-4" /> Kebiasaan Baru
           </Button>
         </div>
 
         {habits.length === 0 ? (
           <Card>
             <CardContent className="py-10 text-center text-sm text-muted-foreground">
-              No habits tracked yet. Build consistency with daily check-ins!
+              Belum ada kebiasaan yang dilacak. Bangun konsistensi dengan check-in harian!
             </CardContent>
           </Card>
         ) : (
           <div className="space-y-3">
-            {habits.map((h) => (
+            {habits.map((h) => {
+              const freqLabel = h.frequency === 'daily' ? 'Harian' : h.frequency === 'weekly' ? 'Mingguan' : 'Kustom';
+              return (
               <Card key={h.id}>
                 <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
@@ -272,7 +275,7 @@ export function GoalsHabitsPage() {
                     <div>
                       <p className="font-semibold text-sm">{h.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        {h.frequency} • Current streak: <strong>{h.streakCurrent}d</strong> (Best: {h.streakBest}d)
+                        {freqLabel} • Streak saat ini: <strong>{h.streakCurrent} hari</strong> (Terbaik: {h.streakBest} hari)
                       </p>
                     </div>
                   </div>
@@ -298,33 +301,34 @@ export function GoalsHabitsPage() {
                         </button>
                       );
                     })}
-                    <Button size="icon" variant="ghost" onClick={() => void setArchived('habits', h, true)}>
+                    <Button size="icon" variant="ghost" title="Arsipkan" onClick={() => void setArchived('habits', h, true)}>
                       <Archive className="h-4 w-4" />
                     </Button>
-                    <Button size="icon" variant="ghost" onClick={() => void remove('habits', h.id)}>
+                    <Button size="icon" variant="ghost" title="Hapus" onClick={() => void remove('habits', h.id)}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
 
-      <Modal open={goalModal} onClose={() => setGoalModal(false)} title={editingGoal ? 'Edit Goal' : 'New Goal'}>
+      <Modal open={goalModal} onClose={() => setGoalModal(false)} title={editingGoal ? 'Edit Target' : 'Target Baru'}>
         <form onSubmit={saveGoal} className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Goal Title</Label>
+            <Label>Judul Target</Label>
             <Input required value={gTitle} onChange={(e) => setGTitle(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label>Description</Label>
+            <Label>Deskripsi</Label>
             <Textarea value={gDesc} onChange={(e) => setGDesc(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label>Current</Label>
+              <Label>Saat Ini</Label>
               <Input type="number" step="any" value={gCurrent} onChange={(e) => setGCurrent(Number(e.target.value))} />
             </div>
             <div className="space-y-1.5">
@@ -332,32 +336,32 @@ export function GoalsHabitsPage() {
               <Input type="number" step="any" value={gTarget} onChange={(e) => setGTarget(Number(e.target.value))} />
             </div>
             <div className="space-y-1.5">
-              <Label>Unit</Label>
+              <Label>Satuan</Label>
               <Input value={gUnit} onChange={(e) => setGUnit(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label>Category</Label>
+              <Label>Kategori</Label>
               <Input value={gCat} onChange={(e) => setGCat(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label>Status</Label>
               <Select value={gStatus} onChange={(e) => setGStatus(e.target.value as GoalStatus)}>
-                <option value="active">Active</option>
-                <option value="completed">Completed</option>
-                <option value="paused">Paused</option>
+                <option value="active">Aktif</option>
+                <option value="completed">Tercapai</option>
+                <option value="paused">Dijeda</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Deadline</Label>
+              <Label>Tenggat</Label>
               <Input type="date" value={gDeadline} onChange={(e) => setGDeadline(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Project</Label>
+            <Label>Proyek</Label>
             <Select value={gProjectId} onChange={(e) => setGProjectId(e.target.value)}>
-              <option value="">None</option>
+              <option value="">Tidak ada</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -367,41 +371,41 @@ export function GoalsHabitsPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setGoalModal(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">{editingGoal ? 'Update' : 'Create Goal'}</Button>
+            <Button type="submit">{editingGoal ? 'Perbarui' : 'Buat Target'}</Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={habitModal} onClose={() => setHabitModal(false)} title="New Habit">
+      <Modal open={habitModal} onClose={() => setHabitModal(false)} title="Kebiasaan Baru">
         <form onSubmit={saveHabit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Habit Title</Label>
-            <Input required value={hTitle} onChange={(e) => setHTitle(e.target.value)} placeholder="e.g. Read 20 pages" />
+            <Label>Judul Kebiasaan</Label>
+            <Input required value={hTitle} onChange={(e) => setHTitle(e.target.value)} placeholder="mis. Baca 20 halaman" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label>Frequency</Label>
+              <Label>Frekuensi</Label>
               <Select value={hFreq} onChange={(e) => setHFreq(e.target.value as HabitFrequency)}>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="custom">Custom</option>
+                <option value="daily">Harian</option>
+                <option value="weekly">Mingguan</option>
+                <option value="custom">Kustom</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Daily Target</Label>
+              <Label>Target Harian</Label>
               <Input type="number" min={1} value={hTarget} onChange={(e) => setHTarget(Number(e.target.value))} />
             </div>
             <div className="space-y-1.5">
-              <Label>Color</Label>
+              <Label>Warna</Label>
               <Input type="color" value={hColor} onChange={(e) => setHColor(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Linked Goal</Label>
+            <Label>Target Terkait</Label>
             <Select value={hGoalId} onChange={(e) => setHGoalId(e.target.value)}>
-              <option value="">None</option>
+              <option value="">Tidak ada</option>
               {goals.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.title}
@@ -411,9 +415,9 @@ export function GoalsHabitsPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setHabitModal(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">Create Habit</Button>
+            <Button type="submit">Buat Kebiasaan</Button>
           </div>
         </form>
       </Modal>

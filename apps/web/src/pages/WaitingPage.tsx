@@ -77,12 +77,12 @@ export function WaitingPage() {
     await save('followUps', {
       waitingItemId: w.id,
       projectId: w.projectId,
-      title: `Follow up: ${w.title}`,
+      title: `Tindak lanjut: ${w.title}`,
       contactName: w.waitingFor,
       channel: 'email',
       dueAt: new Date(Date.now() + 86400 * 1000).toISOString(),
       status: 'pending',
-      notes: w.contactInfo ? `Contact: ${w.contactInfo}` : '',
+      notes: w.contactInfo ? `Kontak: ${w.contactInfo}` : '',
       lastFollowedUpAt: null,
       isArchived: false,
     });
@@ -93,23 +93,40 @@ export function WaitingPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Waiting List</h1>
-          <p className="text-sm text-muted-foreground">Track deliverables, approvals, and items you are waiting on.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Daftar Tunggu</h1>
+          <p className="text-sm text-muted-foreground">Pantau hasil pekerjaan, persetujuan, dan hal yang sedang Anda tunggu.</p>
         </div>
         <Button onClick={openNew}>
-          <Plus className="h-4 w-4" /> Add Waiting Item
+          <Plus className="h-4 w-4" /> Tambah Item Tunggu
         </Button>
       </div>
 
       {waitingItems.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Nothing in your waiting list.
+            Belum ada item dalam daftar tunggu.
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-2.5">
-          {waitingItems.map((item) => (
+          {waitingItems.map((item) => {
+            const statusLabel =
+              item.status === 'received'
+                ? 'Diterima'
+                : item.status === 'escalated'
+                  ? 'Dieskalasi'
+                  : item.status === 'cancelled'
+                    ? 'Dibatalkan'
+                    : 'Menunggu';
+            const priorityLabel =
+              item.priority === 'urgent'
+                ? 'Mendesak'
+                : item.priority === 'high'
+                  ? 'Tinggi'
+                  : item.priority === 'medium'
+                    ? 'Sedang'
+                    : 'Rendah';
+            return (
             <Card key={item.id}>
               <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3 cursor-pointer" onClick={() => openEdit(item)}>
@@ -117,7 +134,7 @@ export function WaitingPage() {
                   <div>
                     <p className="font-semibold text-sm">{item.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      Waiting for <strong>{item.waitingFor}</strong>
+                      Menunggu dari <strong>{item.waitingFor}</strong>
                       {item.contactInfo ? ` (${item.contactInfo})` : ''}
                     </p>
                     <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
@@ -130,11 +147,11 @@ export function WaitingPage() {
                               : 'secondary'
                         }
                       >
-                        {item.status}
+                        {statusLabel}
                       </Badge>
-                      <Badge variant="outline">{item.priority}</Badge>
-                      <span className="text-muted-foreground">Requested {formatDate(item.requestedAt)}</span>
-                      {item.expectedAt && <span className="text-muted-foreground">Expected {formatDate(item.expectedAt)}</span>}
+                      <Badge variant="outline">{priorityLabel}</Badge>
+                      <span className="text-muted-foreground">Diminta {formatDate(item.requestedAt)}</span>
+                      {item.expectedAt && <span className="text-muted-foreground">Perkiraan {formatDate(item.expectedAt)}</span>}
                     </div>
                   </div>
                 </div>
@@ -142,78 +159,79 @@ export function WaitingPage() {
                   {item.status === 'waiting' && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => void createFollowUp(item)}>
-                        <ArrowRightCircle className="h-3.5 w-3.5" /> Follow Up
+                        <ArrowRightCircle className="h-3.5 w-3.5" /> Tindak Lanjut
                       </Button>
                       <Button
                         size="sm"
                         onClick={() => void save('waitingItems', { ...item, status: 'received' })}
                       >
-                        Mark Received
+                        Tandai Diterima
                       </Button>
                     </>
                   )}
-                  <Button size="icon" variant="ghost" onClick={() => void setArchived('waitingItems', item, true)}>
+                  <Button size="icon" variant="ghost" title="Arsipkan" onClick={() => void setArchived('waitingItems', item, true)}>
                     <Archive className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" onClick={() => void remove('waitingItems', item.id)}>
+                  <Button size="icon" variant="ghost" title="Hapus" onClick={() => void remove('waitingItems', item.id)}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Waiting Item' : 'New Waiting Item'}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Daftar Tunggu' : 'Item Daftar Tunggu Baru'}>
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Item / Deliverable</Label>
+            <Label>Item / Hasil Pekerjaan</Label>
             <Input required value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Waiting For (Person/Vendor)</Label>
+              <Label>Menunggu Dari (Orang/Vendor)</Label>
               <Input required value={waitingFor} onChange={(e) => setWaitingFor(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label>Contact Info</Label>
+              <Label>Info Kontak</Label>
               <Input value={contactInfo} onChange={(e) => setContactInfo(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Requested Date</Label>
+              <Label>Tanggal Permintaan</Label>
               <Input type="date" required value={requestedAt} onChange={(e) => setRequestedAt(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label>Expected Date</Label>
+              <Label>Perkiraan Selesai</Label>
               <Input type="date" value={expectedAt} onChange={(e) => setExpectedAt(e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label>Priority</Label>
+              <Label>Prioritas</Label>
               <Select value={priority} onChange={(e) => setPriority(e.target.value as PriorityLevel)}>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
+                <option value="low">Rendah</option>
+                <option value="medium">Sedang</option>
+                <option value="high">Tinggi</option>
+                <option value="urgent">Mendesak</option>
               </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Status</Label>
               <Select value={status} onChange={(e) => setStatus(e.target.value as WaitingStatus)}>
-                <option value="waiting">Waiting</option>
-                <option value="received">Received</option>
-                <option value="escalated">Escalated</option>
-                <option value="cancelled">Cancelled</option>
+                <option value="waiting">Menunggu</option>
+                <option value="received">Diterima</option>
+                <option value="escalated">Dieskalasi</option>
+                <option value="cancelled">Dibatalkan</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Project</Label>
+              <Label>Proyek</Label>
               <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                <option value="">None</option>
+                <option value="">Tidak ada</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -223,14 +241,14 @@ export function WaitingPage() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Notes</Label>
+            <Label>Catatan</Label>
             <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">{editing ? 'Update' : 'Add Item'}</Button>
+            <Button type="submit">{editing ? 'Perbarui' : 'Tambah Item'}</Button>
           </div>
         </form>
       </Modal>

@@ -10,11 +10,25 @@ import { useEntityActions, useEntityList } from '@/hooks/useEntities';
 import { formatDate, toLocalDateTimeInput } from '@/lib/utils';
 
 const STATUS_COLUMNS: { key: TaskStatus; label: string }[] = [
-  { key: 'todo', label: 'To Do' },
-  { key: 'in_progress', label: 'In Progress' },
-  { key: 'done', label: 'Done' },
-  { key: 'cancelled', label: 'Cancelled' },
+  { key: 'todo', label: 'Akan Dikerjakan' },
+  { key: 'in_progress', label: 'Sedang Berjalan' },
+  { key: 'done', label: 'Selesai' },
+  { key: 'cancelled', label: 'Dibatalkan' },
 ];
+
+const PRIORITY_LABEL: Record<PriorityLevel, string> = {
+  low: 'Rendah',
+  medium: 'Sedang',
+  high: 'Tinggi',
+  urgent: 'Mendesak',
+};
+
+const STATUS_LABEL: Record<TaskStatus, string> = {
+  todo: 'Akan Dikerjakan',
+  in_progress: 'Berjalan',
+  done: 'Selesai',
+  cancelled: 'Dibatalkan',
+};
 
 export function TasksPage() {
   const tasks = useEntityList('tasks');
@@ -114,44 +128,44 @@ export function TasksPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Tasks</h1>
-          <p className="text-sm text-muted-foreground">Organize tasks across projects and goals, online or offline.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Tugas</h1>
+          <p className="text-sm text-muted-foreground">Kelola tugas lintas proyek dan target, baik online maupun offline.</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex rounded-lg border p-0.5 bg-card">
             <Button size="sm" variant={view === 'list' ? 'default' : 'ghost'} onClick={() => setView('list')}>
-              <List className="h-4 w-4" /> List
+              <List className="h-4 w-4" /> Daftar
             </Button>
             <Button size="sm" variant={view === 'board' ? 'default' : 'ghost'} onClick={() => setView('board')}>
-              <Columns3 className="h-4 w-4" /> Board
+              <Columns3 className="h-4 w-4" /> Papan
             </Button>
           </div>
           <Button onClick={openNew}>
-            <Plus className="h-4 w-4" /> New Task
+            <Plus className="h-4 w-4" /> Tugas Baru
           </Button>
         </div>
       </div>
 
       <div className="grid sm:grid-cols-4 gap-3">
         <Input
-          placeholder="Filter tasks..."
+          placeholder="Cari tugas..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="sm:col-span-2"
         />
         <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-          <option value="all">All Statuses</option>
-          <option value="todo">To Do</option>
-          <option value="in_progress">In Progress</option>
-          <option value="done">Done</option>
-          <option value="cancelled">Cancelled</option>
+          <option value="all">Semua Status</option>
+          <option value="todo">Akan Dikerjakan</option>
+          <option value="in_progress">Sedang Berjalan</option>
+          <option value="done">Selesai</option>
+          <option value="cancelled">Dibatalkan</option>
         </Select>
         <Select value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)}>
-          <option value="all">All Priorities</option>
-          <option value="urgent">Urgent</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
+          <option value="all">Semua Prioritas</option>
+          <option value="urgent">Mendesak</option>
+          <option value="high">Tinggi</option>
+          <option value="medium">Sedang</option>
+          <option value="low">Rendah</option>
         </Select>
       </div>
 
@@ -160,7 +174,7 @@ export function TasksPage() {
           {filtered.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center text-sm text-muted-foreground">
-                No tasks match your filters.
+                Tidak ada tugas yang cocok dengan filter.
               </CardContent>
             </Card>
           ) : (
@@ -174,7 +188,7 @@ export function TasksPage() {
                         type="button"
                         onClick={() => void toggleDone(t)}
                         className="mt-0.5 text-primary shrink-0"
-                        aria-label="Toggle task status"
+                        aria-label="Ubah status tugas"
                       >
                         {t.status === 'done' ? (
                           <CheckCircle2 className="h-5 w-5 text-emerald-500" />
@@ -199,15 +213,15 @@ export function TasksPage() {
                                   : 'secondary'
                             }
                           >
-                            {t.priority}
+                            {PRIORITY_LABEL[t.priority]}
                           </Badge>
-                          <Badge variant="outline">{t.status.replace('_', ' ')}</Badge>
+                          <Badge variant="outline">{STATUS_LABEL[t.status]}</Badge>
                           {proj && (
                             <Badge variant="default" style={{ backgroundColor: `${proj.color}22`, color: proj.color }}>
                               {proj.name}
                             </Badge>
                           )}
-                          {t.dueDate && <span className="text-xs text-muted-foreground">Due {formatDate(t.dueDate)}</span>}
+                          {t.dueDate && <span className="text-xs text-muted-foreground">Tenggat {formatDate(t.dueDate)}</span>}
                           {t.tags.map((tag) => (
                             <Badge key={tag} variant="secondary">
                               #{tag}
@@ -220,7 +234,7 @@ export function TasksPage() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        title="Archive"
+                        title="Arsipkan"
                         onClick={() => void setArchived('tasks', t, true)}
                       >
                         <Archive className="h-4 w-4" />
@@ -228,7 +242,7 @@ export function TasksPage() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        title="Delete"
+                        title="Hapus"
                         onClick={() => void remove('tasks', t.id)}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
@@ -257,7 +271,7 @@ export function TasksPage() {
                         <p className="text-sm font-medium">{t.title}</p>
                         <div className="flex items-center justify-between text-xs">
                           <Badge variant={t.priority === 'urgent' ? 'destructive' : 'secondary'}>
-                            {t.priority}
+                            {PRIORITY_LABEL[t.priority]}
                           </Badge>
                           {t.dueDate && <span className="text-muted-foreground">{formatDate(t.dueDate)}</span>}
                         </div>
@@ -271,43 +285,43 @@ export function TasksPage() {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Task' : 'New Task'}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Tugas' : 'Tugas Baru'}>
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="task-title">Title</Label>
+            <Label htmlFor="task-title">Judul</Label>
             <Input id="task-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="task-desc">Description</Label>
+            <Label htmlFor="task-desc">Deskripsi</Label>
             <Textarea id="task-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="task-status">Status</Label>
               <Select id="task-status" value={status} onChange={(e) => setStatus(e.target.value as TaskStatus)}>
-                <option value="todo">To Do</option>
-                <option value="in_progress">In Progress</option>
-                <option value="done">Done</option>
-                <option value="cancelled">Cancelled</option>
+                <option value="todo">Akan Dikerjakan</option>
+                <option value="in_progress">Sedang Berjalan</option>
+                <option value="done">Selesai</option>
+                <option value="cancelled">Dibatalkan</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="task-priority">Priority</Label>
+              <Label htmlFor="task-priority">Prioritas</Label>
               <Select
                 id="task-priority"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as PriorityLevel)}
               >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
+                <option value="low">Rendah</option>
+                <option value="medium">Sedang</option>
+                <option value="high">Tinggi</option>
+                <option value="urgent">Mendesak</option>
               </Select>
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="task-due">Due Date & Time</Label>
+              <Label htmlFor="task-due">Tenggat Waktu</Label>
               <Input
                 id="task-due"
                 type="datetime-local"
@@ -316,9 +330,9 @@ export function TasksPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="task-project">Project</Label>
+              <Label htmlFor="task-project">Proyek</Label>
               <Select id="task-project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                <option value="">None</option>
+                <option value="">Tidak ada</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -329,9 +343,9 @@ export function TasksPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="task-goal">Goal</Label>
+              <Label htmlFor="task-goal">Target</Label>
               <Select id="task-goal" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
-                <option value="">None</option>
+                <option value="">Tidak ada</option>
                 {goals.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.title}
@@ -340,10 +354,10 @@ export function TasksPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="task-tags">Tags (comma separated)</Label>
+              <Label htmlFor="task-tags">Tag (pisahkan dengan koma)</Label>
               <Input
                 id="task-tags"
-                placeholder="work, urgent"
+                placeholder="kerja, penting"
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
               />
@@ -351,9 +365,9 @@ export function TasksPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
-              Cancel
+              Batal
             </Button>
-            <Button type="submit">{editing ? 'Update Task' : 'Create Task'}</Button>
+            <Button type="submit">{editing ? 'Simpan Tugas' : 'Buat Tugas'}</Button>
           </div>
         </form>
       </Modal>

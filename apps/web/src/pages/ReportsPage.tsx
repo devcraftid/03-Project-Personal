@@ -40,30 +40,30 @@ export function ReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Reports & Analytics</h1>
-        <p className="text-sm text-muted-foreground">Live productivity, habit, goal, and financial insights from your data.</p>
+        <h1 className="text-2xl font-bold tracking-tight">Laporan & Analitik</h1>
+        <p className="text-sm text-muted-foreground">Ringkasan langsung produktivitas, kebiasaan, target, dan keuangan dari data Anda.</p>
       </div>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Task Completion Rate</p>
+            <p className="text-xs text-muted-foreground">Tingkat Penyelesaian Tugas</p>
             <p className="text-2xl font-bold mt-1">{taskStats.completionRate}%</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {taskStats.done} of {taskStats.total} tasks completed
+              {taskStats.done} dari {taskStats.total} tugas selesai
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Active Projects</p>
+            <p className="text-xs text-muted-foreground">Proyek Aktif</p>
             <p className="text-2xl font-bold mt-1">{projects.filter((p) => p.status === 'active').length}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">{projects.length} total projects</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{projects.length} total proyek</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Total Income</p>
+            <p className="text-xs text-muted-foreground">Total Pemasukan</p>
             <p className="text-xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">
               {formatCurrency(totalIncome, currency)}
             </p>
@@ -71,7 +71,7 @@ export function ReportsPage() {
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Total Expenses</p>
+            <p className="text-xs text-muted-foreground">Total Pengeluaran</p>
             <p className="text-xl font-bold mt-1 text-rose-600 dark:text-rose-400">
               {formatCurrency(totalExpense, currency)}
             </p>
@@ -82,13 +82,13 @@ export function ReportsPage() {
       <div className="grid lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Task Distribution</CardTitle>
+            <CardTitle>Distribusi Tugas</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {[
-              { label: 'To Do', count: taskStats.todo, color: 'bg-slate-400' },
-              { label: 'In Progress', count: taskStats.inProgress, color: 'bg-blue-500' },
-              { label: 'Done', count: taskStats.done, color: 'bg-emerald-500' },
+              { label: 'Belum Dikerjakan', count: taskStats.todo, color: 'bg-slate-400' },
+              { label: 'Sedang Dikerjakan', count: taskStats.inProgress, color: 'bg-blue-500' },
+              { label: 'Selesai', count: taskStats.done, color: 'bg-emerald-500' },
             ].map((row) => {
               const pct = taskStats.total ? Math.round((row.count / taskStats.total) * 100) : 0;
               return (
@@ -110,11 +110,11 @@ export function ReportsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Expenses by Category</CardTitle>
+            <CardTitle>Pengeluaran per Kategori</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {financeByCategory.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No expense transactions recorded yet.</p>
+              <p className="text-sm text-muted-foreground">Belum ada transaksi pengeluaran yang tercatat.</p>
             ) : (
               financeByCategory.slice(0, 6).map((row) => (
                 <div key={row.category} className="space-y-1">
@@ -133,11 +133,11 @@ export function ReportsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Goal Progress</CardTitle>
+            <CardTitle>Progres Target</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {goals.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No goals created yet.</p>
+              <p className="text-sm text-muted-foreground">Belum ada target yang dibuat.</p>
             ) : (
               goals.map((g) => {
                 const pct = g.targetValue > 0 ? Math.min(100, Math.round((g.currentValue / g.targetValue) * 100)) : 0;
@@ -159,17 +159,17 @@ export function ReportsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Habit Streaks</CardTitle>
+            <CardTitle>Streak Kebiasaan</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {habits.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No habits tracked yet.</p>
+              <p className="text-sm text-muted-foreground">Belum ada kebiasaan yang dilacak.</p>
             ) : (
               habits.map((h) => (
                 <div key={h.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
                   <span>{h.title}</span>
                   <span className="text-xs font-semibold">
-                    Current: {h.streakCurrent}d • Best: {h.streakBest}d
+                    Saat ini: {h.streakCurrent}h • Terbaik: {h.streakBest}h
                   </span>
                 </div>
               ))
