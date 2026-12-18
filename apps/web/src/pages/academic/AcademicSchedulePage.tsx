@@ -1,5 +1,5 @@
 import type { AcademicAgendaCategory, AcademicAgendaEntity, CourseScheduleEntity } from '@mylife/shared';
-import { AlertTriangle, BellRing, Calendar as CalIcon, CalendarSync, Clock, ExternalLink, MapPin, Plus, Trash2, User } from 'lucide-react';
+import { AlertTriangle, BellRing, Calendar as CalIcon, CalendarSync, ChevronLeft, ChevronRight, Clock, ExternalLink, Flag, MapPin, Plus, Trash2, User } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,14 @@ import {
   resolveCurrentScheduleTerm,
   resolveScheduleTerm,
 } from '@/lib/academic';
+import {
+  formatShortDateId,
+  getDateHolidayInfo,
+  getWeekDatesFromOffset,
+  INDONESIAN_HOLIDAYS,
+  parseLocalYmd,
+  toLocalYmd,
+} from '@/lib/holidays';
 import { formatDate, toLocalDateInput } from '@/lib/utils';
 
 export function AcademicSchedulePage() {
@@ -33,7 +41,8 @@ export function AcademicSchedulePage() {
   const [tab, setTab] = useState<'jadwal' | 'kalender'>('jadwal');
   const [viewMode, setViewMode] = useState<'harian' | 'mingguan' | 'bulanan'>('harian');
   const [now, setNow] = useState<Date>(() => new Date());
-  const [selectedDayOverride, setSelectedDayOverride] = useState<number | null>(null);
+  const [selectedDateOverride, setSelectedDateOverride] = useState<string | null>(null);
+  const [weekOffset, setWeekOffset] = useState<number>(0);
   const [selectedTerm, setSelectedTerm] = useState<string>('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -42,8 +51,15 @@ export function AcademicSchedulePage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const realTodayYmd = toLocalYmd(now);
   const todayDayNum = getTodayDayNum(now);
-  const selectedDay = selectedDayOverride ?? todayDayNum;
+  const activeDateYmd = selectedDateOverride ?? realTodayYmd;
+  const activeDateObj = useMemo(() => parseLocalYmd(activeDateYmd), [activeDateYmd]);
+  const selectedDay = getTodayDayNum(activeDateObj);
+  const weekDays = useMemo(() => getWeekDatesFromOffset(now, weekOffset), [now, weekOffset]);
+  const harianWeekDays = useMemo(() => getWeekDatesFromOffset(activeDateObj, 0), [activeDateObj]);
+  const todayHoliday = useMemo(() => getDateHolidayInfo(now, agendas), [now, agendas]);
+  const selectedDateHoliday = useMemo(() => getDateHolidayInfo(activeDateObj, agendas), [activeDateObj, agendas]);
 
   // Schedule modal
   const [schedModal, setSchedModal] = useState(false);
@@ -106,12 +122,13 @@ export function AcademicSchedulePage() {
 
   const isViewingTodayAndCurrentTerm =
     viewMode === 'harian' &&
-    selectedDay === todayDayNum &&
+    activeDateYmd === realTodayYmd &&
     (currentRealTerm ? effectiveSelectedTerm === currentRealTerm.key : true);
 
   const resetToRealtimeToday = () => {
     setViewMode('harian');
-    setSelectedDayOverride(null);
+    setSelectedDateOverride(null);
+    setWeekOffset(0);
     setSelectedTerm('');
   };
 
@@ -134,6 +151,9 @@ export function AcademicSchedulePage() {
   }, [schedules, courseMap, currentRealTerm, todayDayNum]);
 
   const liveTodaySummary = useMemo(() => {
+    if (todayHoliday.isHoliday) {
+      return `Tanggal Merah (${todayHoliday.primaryTitle}) • ${todayCurrentTermSchedules.length} jadwal reguler terdata hari ini.`;
+    }
     if (todayCurrentTermSchedules.length === 0) {
       return 'Tidak ada jadwal kuliah hari ini.';
     }
@@ -150,7 +170,20 @@ export function AcademicSchedulePage() {
       }
     }
     return `Semua ${todayCurrentTermSchedules.length} mata kuliah hari ini sudah selesai.`;
-  }, [todayCurrentTermSchedules, now]);
+  }, [todayHoliday, todayCurrentTermSchedules, now]);
+
+  const openHolidayNoteModal = (ymd: string, suggestedTitle = '') => {
+    setEditingAg(null);
+    setATitle(suggestedTitle);
+    setACat('libur');
+    setAStart(ymd);
+    setAEnd(ymd);
+    setASem(currentRealTerm?.semester ?? (profiles[0]?.activeSemester ?? 1));
+    setAColor('#e11d48');
+    setANotes('');
+    setARemMin(60);
+    setAgModal(true);
+  };
 
   const todayTheme = getDayCardTheme(todayDayNum);
 
@@ -368,21 +401,33 @@ export function AcademicSchedulePage() {
 
       {tab === 'jadwal' && (
         <>
-          <Card className={`overflow-hidden ${todayTheme.dayCard}`}>
+          <Card className={todayHoliday.isHoliday ? 'border-rose-400 dark:border-rose-500/50 bg-gradient-to-b from-rose-50/85 to-background dark:from-rose-950/30 dark:to-background' : todayTheme.dayCard}>
             <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1 min-w-0">
+              <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge className={todayTheme.dayCountBadge}>
+                  <Badge className={todayHoliday.isHoliday ? 'bg-rose-600 text-white border-transparent' : todayTheme.dayCountBadge}>
                     <Clock className="h-3 w-3 mr-1" /> Realtime • {formatTimeWib(now)} WIB
                   </Badge>
+                  {todayHoliday.isRedDate && (
+                    <Badge variant="destructive">
+                      <Flag className="h-3 w-3 mr-1" /> Tanggal Merah{todayHoliday.primaryTitle ? `: ${todayHoliday.primaryTitle}` : ''}
+                    </Badge>
+                  )}
                   {currentRealTerm && (
                     <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getSemesterBadgeClass(currentRealTerm.semester)}`}>
                       Semester Ini: {currentRealTerm.label}
                     </span>
                   )}
                 </div>
-                <p className={`text-sm font-bold ${todayTheme.dayTitle}`}>{formatFullDateId(now)}</p>
+                <p className={`text-sm font-bold ${todayHoliday.isHoliday ? 'text-rose-700 dark:text-rose-300' : todayTheme.dayTitle}`}>
+                  {formatFullDateId(now)}
+                </p>
                 <p className="text-xs text-muted-foreground swipe-x">{liveTodaySummary}</p>
+                {todayHoliday.isHoliday && (
+                  <p className="text-xs rounded-lg border border-rose-300/70 dark:border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-rose-700 dark:text-rose-300">
+                    <strong>Alasan Tanggal Merah:</strong> {todayHoliday.primaryNote}
+                  </p>
+                )}
               </div>
               {!isViewingTodayAndCurrentTerm && (
                 <Button size="sm" onClick={resetToRealtimeToday} className="shrink-0">
@@ -433,8 +478,8 @@ export function AcademicSchedulePage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-1.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(['harian', 'mingguan', 'bulanan'] as const).map((m) => (
                 <Button key={m} size="sm" variant={viewMode === m ? 'default' : 'outline'} onClick={() => setViewMode(m)}>
                   {m === 'harian' ? 'Hari Ini' : m === 'mingguan' ? 'Mingguan' : 'Daftar Semua'}
@@ -442,61 +487,177 @@ export function AcademicSchedulePage() {
               ))}
             </div>
             {viewMode === 'harian' && (
-              <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
-                {[1, 2, 3, 4, 5, 6, 7]
-                  .filter((d) => d <= 5 || visibleSchedules.some((s) => s.dayOfWeek === d) || d === todayDayNum)
-                  .map((dayNum) => {
-                    const isSelected = selectedDay === dayNum;
-                    const isRealToday = dayNum === todayDayNum;
-                    const dayTheme = getDayCardTheme(dayNum);
+              <div className="flex flex-col gap-2 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Input
+                    type="date"
+                    className="w-40 h-8 text-xs"
+                    value={activeDateYmd}
+                    onChange={(e) => setSelectedDateOverride(e.target.value || null)}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openHolidayNoteModal(activeDateYmd)}
+                  >
+                    <Flag className="h-3.5 w-3.5 text-rose-500" /> Catatan Libur
+                  </Button>
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
+                  {harianWeekDays.map((wd) => {
+                    const isSelected = activeDateYmd === wd.ymd;
+                    const isRealToday = wd.ymd === realTodayYmd;
+                    const wdHoliday = getDateHolidayInfo(wd.date, agendas);
+                    const dayTheme = getDayCardTheme(wd.dayOfWeek);
                     return (
                       <button
-                        key={dayNum}
+                        key={wd.ymd}
                         type="button"
-                        onClick={() => setSelectedDayOverride(dayNum === todayDayNum ? null : dayNum)}
+                        onClick={() => setSelectedDateOverride(wd.ymd === realTodayYmd ? null : wd.ymd)}
                         className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all ${
                           isSelected
-                            ? `${dayTheme.dayCountBadge} shadow-xs`
-                            : 'bg-background hover:bg-muted/60 text-muted-foreground'
+                            ? wdHoliday.isRedDate
+                              ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                              : `${dayTheme.dayCountBadge} shadow-xs`
+                            : wdHoliday.isRedDate
+                              ? 'border-rose-300/70 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15'
+                              : 'bg-background hover:bg-muted/60 text-muted-foreground'
                         }`}
                       >
-                        {isRealToday ? `Hari Ini (${DAY_NAMES[dayNum]})` : DAY_NAMES[dayNum]}
+                        {isRealToday ? 'Hari Ini • ' : `${DAY_NAMES[wd.dayOfWeek]} • `}
+                        {formatShortDateId(wd.date)}
+                        {wdHoliday.isHoliday ? ' (Libur)' : ''}
                       </button>
                     );
                   })}
+                </div>
+              </div>
+            )}
+            {viewMode === 'mingguan' && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => setWeekOffset((w) => w - 1)} title="Minggu Sebelumnya">
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button size="sm" variant={weekOffset === 0 ? 'default' : 'outline'} onClick={() => setWeekOffset(0)}>
+                  {weekDays[0] && weekDays[6]
+                    ? `${formatShortDateId(weekDays[0].date)} – ${formatShortDateId(weekDays[6].date)} ${weekDays[6].date.getFullYear()}`
+                    : 'Minggu Ini'}
+                </Button>
+                <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => setWeekOffset((w) => w + 1)} title="Minggu Berikutnya">
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
               </div>
             )}
           </div>
 
+          {viewMode === 'harian' && selectedDateHoliday.isRedDate && (
+            <Card className="border-rose-400 dark:border-rose-500/50 bg-rose-500/10">
+              <CardContent className="p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="destructive"><Flag className="h-3 w-3 mr-1" /> TANGGAL MERAH</Badge>
+                    <span className="text-sm font-bold text-rose-700 dark:text-rose-300">{formatFullDateId(activeDateObj)}</span>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => openHolidayNoteModal(activeDateYmd, selectedDateHoliday.primaryTitle)}>
+                    + Catatan Kampus
+                  </Button>
+                </div>
+                <div className="space-y-1.5">
+                  {selectedDateHoliday.items.map((item, idx) => (
+                    <div key={`${item.title}-${idx}`} className="rounded-lg border border-rose-300/60 dark:border-rose-500/30 bg-background/85 px-3 py-2 text-xs space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={item.kind === 'minggu' ? 'secondary' : 'destructive'} className="text-[10px]">
+                          {item.badge}
+                        </Badge>
+                        <span className="font-bold text-rose-700 dark:text-rose-300">{item.title}</span>
+                      </div>
+                      <p className="text-muted-foreground">{item.note}</p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {viewMode === 'mingguan' ? (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {[1, 2, 3, 4, 5, 6, 7]
-                .map((dayNum) => ({
-                  dayNum,
+              {weekDays
+                .map((wd) => ({
+                  wd,
+                  holiday: getDateHolidayInfo(wd.date, agendas),
                   dayList: visibleSchedules
-                    .filter((s) => s.dayOfWeek === dayNum)
+                    .filter((s) => s.dayOfWeek === wd.dayOfWeek)
                     .sort((a, b) => a.startTime.localeCompare(b.startTime)),
                 }))
-                .filter(({ dayNum, dayList }) => dayNum <= 5 || dayList.length > 0)
-                .map(({ dayNum, dayList }) => {
+                .filter(({ wd, holiday, dayList }) => wd.dayOfWeek <= 5 || holiday.isRedDate || dayList.length > 0)
+                .map(({ wd, holiday, dayList }) => {
+                  const dayNum = wd.dayOfWeek;
+                  const isRealToday = wd.ymd === realTodayYmd;
                   const theme = getDayCardTheme(dayNum);
+                  const isRedHighlight = holiday.isRedDate;
                   return (
                     <Card
-                      key={dayNum}
-                      className={`overflow-hidden transition-all ${dayList.length > 0 ? theme.dayCard : 'opacity-65 border-dashed'}`}
+                      key={wd.ymd}
+                      className={`overflow-hidden transition-all ${
+                        holiday.isHoliday
+                          ? 'border-rose-400 dark:border-rose-500/50 bg-gradient-to-b from-rose-50/85 to-background dark:from-rose-950/35 dark:to-background'
+                          : isRealToday
+                            ? `${theme.dayCard} ring-2 ring-primary/40`
+                            : dayList.length > 0
+                              ? theme.dayCard
+                              : 'opacity-70 border-dashed'
+                      }`}
                     >
-                      <CardHeader className={`py-3 px-4 flex flex-row items-center justify-between ${dayList.length > 0 ? theme.dayHeader : 'border-b bg-muted/30'}`}>
-                        <CardTitle className={`text-sm font-bold tracking-tight flex items-center gap-1.5 ${dayList.length > 0 ? theme.dayTitle : 'text-muted-foreground'}`}>
-                          <span>{DAY_NAMES[dayNum]}</span>
-                          {dayNum === todayDayNum && <Badge variant="outline" className="text-[10px] px-1.5 py-0">Hari Ini</Badge>}
-                        </CardTitle>
-                        <Badge className={dayList.length > 0 ? theme.dayCountBadge : 'bg-muted text-muted-foreground border-transparent'}>
+                      <CardHeader
+                        className={`py-3 px-4 flex flex-row items-center justify-between gap-2 ${
+                          holiday.isHoliday
+                            ? 'border-b border-rose-300/60 dark:border-rose-500/30 bg-rose-500/12'
+                            : isRedHighlight
+                              ? 'border-b border-rose-200/60 dark:border-rose-500/20 bg-rose-500/8'
+                              : dayList.length > 0
+                                ? theme.dayHeader
+                                : 'border-b bg-muted/30'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <CardTitle
+                            className={`text-sm font-bold tracking-tight flex flex-wrap items-center gap-1.5 ${
+                              isRedHighlight
+                                ? 'text-rose-700 dark:text-rose-300'
+                                : dayList.length > 0
+                                  ? theme.dayTitle
+                                  : 'text-muted-foreground'
+                            }`}
+                          >
+                            <span>{DAY_NAMES[dayNum]}</span>
+                            <span className="text-xs font-medium opacity-85">• {formatShortDateId(wd.date)}</span>
+                            {isRealToday && <Badge variant="outline" className="text-[10px] px-1.5 py-0">Hari Ini</Badge>}
+                            {holiday.isRedDate && <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Tanggal Merah</Badge>}
+                          </CardTitle>
+                        </div>
+                        <Badge className={holiday.isHoliday ? 'bg-rose-600 text-white border-transparent shrink-0' : dayList.length > 0 ? theme.dayCountBadge : 'bg-muted text-muted-foreground border-transparent shrink-0'}>
                           {dayList.length} MK
                         </Badge>
                       </CardHeader>
                       <CardContent className="p-3 space-y-2.5">
+                        {holiday.isRedDate && (
+                          <div className="rounded-xl border border-rose-300/70 dark:border-rose-500/30 bg-rose-500/10 p-2.5 text-xs space-y-1">
+                            {holiday.items.map((item, idx) => (
+                              <div key={`${item.title}-${idx}`} className="space-y-0.5">
+                                <p className="font-bold text-rose-700 dark:text-rose-300 flex flex-wrap items-center gap-1.5">
+                                  <Flag className="h-3 w-3 shrink-0" />
+                                  <span>{item.title}</span>
+                                  <Badge variant="outline" className="text-[9px] px-1 py-0 border-rose-400/60 text-rose-600 dark:text-rose-300">{item.badge}</Badge>
+                                </p>
+                                <p className="text-[11px] text-rose-800/85 dark:text-rose-200/85 leading-snug">{item.note}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                         {dayList.length === 0 ? (
-                          <p className="text-xs text-muted-foreground py-4 text-center">Tidak ada jadwal</p>
+                          <p className="text-xs text-muted-foreground py-3 text-center">
+                            {holiday.isHoliday ? 'Libur tanggal merah' : 'Tidak ada jadwal'}
+                          </p>
                         ) : (
                           dayList.map((s) => {
                             const isConflict = conflictIds.has(s.id);
@@ -615,7 +776,9 @@ export function AcademicSchedulePage() {
                   const term = resolveScheduleTerm(s, courseMap);
                   const theme = getDayCardTheme(s.dayOfWeek);
                   const isCurrentTermRow = !currentRealTerm || term.key === currentRealTerm.key;
-                  const live = isCurrentTermRow ? getScheduleLiveStatus(s, now) : null;
+                  const isRealTodayRow = viewMode === 'harian' && activeDateYmd === realTodayYmd;
+                  const live = isCurrentTermRow && (viewMode !== 'harian' || isRealTodayRow) ? getScheduleLiveStatus(s, now) : null;
+                  const isHolidayRow = viewMode === 'harian' && selectedDateHoliday.isHoliday;
                   return (
                     <Card key={s.id} className={isConflict ? 'border-destructive border-l-4 border-l-destructive bg-destructive/5' : theme.itemCard}>
                       <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -625,7 +788,10 @@ export function AcademicSchedulePage() {
                             <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${theme.timePill}`}>
                               <Clock className="h-3 w-3" /> {s.startTime} – {s.endTime}
                             </span>
-                            {live && (
+                            {isHolidayRow && (
+                              <Badge variant="destructive">Libur Tanggal Merah</Badge>
+                            )}
+                            {live && !isHolidayRow && (
                               <Badge variant={live.state === 'live' ? 'success' : live.state === 'upcoming' ? 'default' : 'secondary'}>
                                 {live.state === 'live' ? `● ${live.label} (${live.detail})` : `${live.label} • ${live.detail}`}
                               </Badge>
@@ -709,6 +875,28 @@ export function AcademicSchedulePage() {
                 </Card>
               ))
           )}
+
+          <Card className="border-rose-300/70 dark:border-rose-500/30">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2 text-rose-700 dark:text-rose-300">
+                <Flag className="h-4 w-4" /> Tanggal Merah Nasional &amp; Cuti Bersama (2026–2027)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid sm:grid-cols-2 gap-2.5 text-xs">
+              {INDONESIAN_HOLIDAYS.filter((h) => h.date >= '2026-08-01').map((h) => (
+                <div key={`${h.date}-${h.title}`} className="rounded-xl border border-rose-200/70 dark:border-rose-500/30 bg-rose-500/5 p-3 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-bold text-rose-700 dark:text-rose-300">{formatFullDateId(parseLocalYmd(h.date))}</span>
+                    <Badge variant={h.kind === 'libur_nasional' ? 'destructive' : 'warning'} className="text-[10px]">
+                      {h.kind === 'libur_nasional' ? 'Libur Nasional' : 'Cuti Bersama'}
+                    </Badge>
+                  </div>
+                  <p className="font-semibold">{h.title}</p>
+                  <p className="text-muted-foreground">{h.description}</p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         </div>
       )}
 

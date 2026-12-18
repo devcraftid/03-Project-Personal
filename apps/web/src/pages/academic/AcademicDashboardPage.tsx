@@ -7,6 +7,7 @@ import {
   Clock,
   CreditCard,
   FileCheck2,
+  Flag,
   GraduationCap,
   TrendingUp,
   Users,
@@ -33,6 +34,7 @@ import {
   resolveCurrentScheduleTerm,
   resolveScheduleTerm,
 } from '@/lib/academic';
+import { getDateHolidayInfo } from '@/lib/holidays';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
 
 export function AcademicDashboardPage() {
@@ -91,6 +93,7 @@ export function AcademicDashboardPage() {
   }, []);
 
   const todayDayNum = getTodayDayNum(now);
+  const todayHoliday = useMemo(() => getDateHolidayInfo(now, agendas), [now, agendas]);
   const activeScheduleTerm = useMemo(() => {
     const map = new Map<string, { key: string; semester: number; academicYear: string; label: string }>();
     for (const s of schedules) {
@@ -312,6 +315,15 @@ export function AcademicDashboardPage() {
             <Link to="/academic/schedule" className="text-xs text-primary hover:underline shrink-0">Jadwal</Link>
           </CardHeader>
           <CardContent className="space-y-2">
+            {todayHoliday.isRedDate && (
+              <div className="rounded-lg border border-rose-300/70 dark:border-rose-500/30 bg-rose-500/10 p-2.5 text-xs space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5 font-bold text-rose-700 dark:text-rose-300">
+                  <Flag className="h-3.5 w-3.5 shrink-0" />
+                  <span>Tanggal Merah: {todayHoliday.primaryTitle}</span>
+                </div>
+                <p className="text-rose-800/85 dark:text-rose-200/85">{todayHoliday.primaryNote}</p>
+              </div>
+            )}
             {todayClasses.length === 0 ? (
               <p className="text-xs text-muted-foreground py-4 text-center">
                 Tidak ada jadwal kuliah hari ini {activeScheduleTerm ? `(${activeScheduleTerm.label})` : ''}.

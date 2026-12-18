@@ -1,6 +1,7 @@
 import type { CourseEntity, CourseScheduleEntity } from '@mylife/shared';
 import { describe, expect, it } from 'vitest';
 import { detectScheduleConflicts, getScheduleLiveStatus, resolveCurrentScheduleTerm, resolveScheduleTerm } from './academic';
+import { getDateHolidayInfo, getWeekDatesFromOffset } from './holidays';
 
 function makeSchedule(overrides: Partial<CourseScheduleEntity>): CourseScheduleEntity {
   const now = '2026-01-01T00:00:00.000Z';
@@ -125,5 +126,37 @@ describe('schedule term grouping and conflict detection', () => {
       midSem6,
     );
     expect(liveStatus?.state).toBe('live');
+  });
+
+  it('flags Indonesian national holidays, Sundays, and custom academic libur with notes', () => {
+    const natal = getDateHolidayInfo('2026-12-25');
+    expect(natal.isRedDate).toBe(true);
+    expect(natal.isHoliday).toBe(true);
+    expect(natal.primaryTitle).toContain('Natal');
+    expect(natal.primaryNote.length).toBeGreaterThan(10);
+
+    const cuti = getDateHolidayInfo('2026-12-24');
+    expect(cuti.isRedDate).toBe(true);
+    expect(cuti.items[0].badge).toBe('Cuti Bersama');
+
+    const sunday = getDateHolidayInfo('2026-12-20');
+    expect(sunday.isRedDate).toBe(true);
+    expect(sunday.isSunday).toBe(true);
+
+    const customLibur = getDateHolidayInfo('2026-12-29', [
+      {
+        title: 'Libur Kampus Akhir Tahun',
+        category: 'libur',
+        startDate: '2026-12-29T08:00:00+07:00',
+        endDate: '2026-12-30T17:00:00+07:00',
+        notes: 'Kegiatan perkuliahan diliburkan oleh rektorat.',
+      },
+    ]);
+    expect(customLibur.isHoliday).toBe(true);
+    expect(customLibur.primaryNote).toContain('rektorat');
+
+    const week = getWeekDatesFromOffset(new Date('2026-12-18T12:00:00+07:00'), 1);
+    expect(week[0].ymd).toBe('2026-12-21');
+    expect(week[4].ymd).toBe('2026-12-25');
   });
 });
