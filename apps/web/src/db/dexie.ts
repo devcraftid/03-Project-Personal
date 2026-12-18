@@ -142,11 +142,18 @@ export class MyLifeDexieDB extends Dexie {
     };
     this.version(1).stores(v1Stores);
     this.version(2).stores(v2Stores);
-    this.version(3).stores({
+    const v3Stores = {
       ...v2Stores,
       financeSavingsAssets: 'id, userId, entryKind, isArchived, updatedAt, deletedAt',
       financeDebts: 'id, userId, debtType, status, dueDate, isArchived, updatedAt, deletedAt',
       financeBusinessRecords: 'id, userId, businessName, entryType, recordDate, isArchived, updatedAt, deletedAt',
+    };
+
+    this.version(3).stores(v3Stores);
+
+    this.version(4).stores({
+      ...v3Stores,
+      courseSchedules: 'id, userId, courseId, semester, dayOfWeek, isArchived, updatedAt, deletedAt',
     });
   }
 

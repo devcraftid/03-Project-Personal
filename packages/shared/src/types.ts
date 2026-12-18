@@ -362,6 +362,8 @@ export interface CourseEntity extends ArchivableSyncEntity {
 export interface CourseScheduleEntity extends ArchivableSyncEntity {
   courseId: string | null;
   courseName: string;
+  semester: number;
+  academicYear: string;
   lecturer: string;
   dayOfWeek: number; // 1 = Senin .. 7 = Minggu
   startTime: string; // HH:mm

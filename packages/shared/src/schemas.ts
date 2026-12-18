@@ -326,6 +326,8 @@ export const courseScheduleInputSchema = z.object({
   ...baseSyncFields,
   courseId: uuidSchema.nullable().optional().default(null),
   courseName: z.string().trim().min(1).max(160),
+  semester: z.number().int().min(1).max(14).optional().default(1),
+  academicYear: z.string().trim().max(30).optional().default(''),
   lecturer: z.string().trim().max(150).optional().default(''),
   dayOfWeek: z.number().int().min(1).max(7).optional().default(1),
   startTime: z.string().trim().min(4).max(10),

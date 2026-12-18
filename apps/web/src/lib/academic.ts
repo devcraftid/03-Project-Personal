@@ -155,17 +155,72 @@ export function computeCourseStats(courses: CourseEntity[], targetTotalCredits =
   };
 }
 
+export interface ScheduleTermInfo {
+  semester: number;
+  academicYear: string;
+  key: string;
+  label: string;
+}
+
+export function resolveScheduleTerm(
+  s: Pick<CourseScheduleEntity, 'courseId' | 'notes'> & Partial<Pick<CourseScheduleEntity, 'semester' | 'academicYear'>>,
+  courseMap?: Map<string, Pick<CourseEntity, 'semester' | 'academicYear'>>,
+): ScheduleTermInfo {
+  const linked = s.courseId && courseMap ? courseMap.get(s.courseId) : undefined;
+  const explicitYear = (s.academicYear || '').trim();
+  const hasExplicitTerm = Boolean(explicitYear);
+
+  let semester = hasExplicitTerm
+    ? (typeof s.semester === 'number' && s.semester >= 1 ? s.semester : (linked?.semester ?? 1))
+    : (linked?.semester ?? 0);
+  let academicYear = explicitYear || (linked?.academicYear || '').trim();
+
+  if (!semester || !academicYear) {
+    const notes = s.notes || '';
+    if (!academicYear) {
+      const yearMatch = notes.match(/\b(20\d{2}\s*\/\s*20\d{2})\b/);
+      if (yearMatch) academicYear = yearMatch[1].replace(/\s+/g, '');
+    }
+    if (!semester) {
+      const semNumMatch = notes.match(/sem(?:ester)?\s*(\d+)/i);
+      if (semNumMatch) {
+        semester = Number(semNumMatch[1]) || 0;
+      } else if (/sem(?:ester)?\s*genap/i.test(notes)) {
+        semester = 2;
+      } else if (/sem(?:ester)?\s*ganjil/i.test(notes)) {
+        semester = 1;
+      }
+    }
+  }
+
+  const finalSem = semester >= 1 ? semester : (typeof s.semester === 'number' && s.semester >= 1 ? s.semester : 1);
+  return {
+    semester: finalSem,
+    academicYear,
+    key: `${finalSem}|${academicYear}`,
+    label: academicYear ? `Sem ${finalSem} • ${academicYear}` : `Sem ${finalSem}`,
+  };
+}
+
 function toMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map((n) => Number(n) || 0);
   return h * 60 + m;
 }
 
-export function detectScheduleConflicts(schedules: CourseScheduleEntity[]): Set<string> {
+export function detectScheduleConflicts(
+  schedules: CourseScheduleEntity[],
+  courseMap?: Map<string, Pick<CourseEntity, 'semester' | 'academicYear'>>,
+): Set<string> {
   const conflicts = new Set<string>();
+  const terms = schedules.map((s) => resolveScheduleTerm(s, courseMap));
   for (let i = 0; i < schedules.length; i++) {
     for (let j = i + 1; j < schedules.length; j++) {
       const a = schedules[i];
       const b = schedules[j];
+      const termA = terms[i];
+      const termB = terms[j];
+      if (termA.semester !== termB.semester) continue;
+      if (termA.academicYear && termB.academicYear && termA.academicYear !== termB.academicYear) continue;
       if (a.dayOfWeek !== b.dayOfWeek) continue;
       if (a.scheduleType === 'pengganti' && b.scheduleType === 'pengganti' && a.substituteDate !== b.substituteDate) continue;
       const aStart = toMinutes(a.startTime);

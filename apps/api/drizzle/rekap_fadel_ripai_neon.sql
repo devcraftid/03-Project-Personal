@@ -151,19 +151,21 @@ BEGIN
   -- 3. JADWAL KULIAH SEMESTER GANJIL 2023/2024 (8 JADWAL REGULER B / 01TPLM005)
   -- ==========================================================================
   INSERT INTO course_schedules (
-    id, user_id, course_id, course_name, lecturer, day_of_week,
+    id, user_id, course_id, course_name, semester, academic_year, lecturer, day_of_week,
     start_time, end_time, room, building, notes, schedule_type, reminder_minutes
   ) VALUES
-    ('22222222-2222-4222-8222-000000000001', v_user_id, '11111111-1111-4111-8111-000000000002', 'PENGANTAR TEKNOLOGI INFORMASI', 'ROMI ANDRIANTO', 1, '18:20', '20:00', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
-    ('22222222-2222-4222-8222-000000000002', v_user_id, '11111111-1111-4111-8111-000000000005', 'BASIC ACADEMIC ENGLISH', 'AHMAD ARIFIN', 1, '20:00', '21:40', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
-    ('22222222-2222-4222-8222-000000000003', v_user_id, '11111111-1111-4111-8111-000000000001', 'ALGORITMA DAN PEMROGRAMAN I', 'I MADE SUGI ARDANA', 2, '18:20', '20:00', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
-    ('22222222-2222-4222-8222-000000000004', v_user_id, '11111111-1111-4111-8111-000000000007', 'LOGIKA INFORMATIKA', 'ENDAR NIRMALA', 2, '20:00', '21:40', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
-    ('22222222-2222-4222-8222-000000000005', v_user_id, '11111111-1111-4111-8111-000000000006', 'KALKULUS I', 'JUPRON', 3, '18:20', '20:00', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
-    ('22222222-2222-4222-8222-000000000006', v_user_id, '11111111-1111-4111-8111-000000000004', 'PENDIDIKAN PANCASILA', 'MOHADIB', 3, '20:00', '21:40', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
-    ('22222222-2222-4222-8222-000000000007', v_user_id, '11111111-1111-4111-8111-000000000008', 'FISIKA DASAR', 'EKO SUTONO', 4, '18:20', '20:00', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
-    ('22222222-2222-4222-8222-000000000008', v_user_id, '11111111-1111-4111-8111-000000000003', 'PENDIDIKAN AGAMA', 'FATHUDIN ALI', 4, '20:00', '21:40', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15)
+    ('22222222-2222-4222-8222-000000000001', v_user_id, '11111111-1111-4111-8111-000000000002', 'PENGANTAR TEKNOLOGI INFORMASI', 1, '2023/2024', 'ROMI ANDRIANTO', 1, '18:20', '20:00', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
+    ('22222222-2222-4222-8222-000000000002', v_user_id, '11111111-1111-4111-8111-000000000005', 'BASIC ACADEMIC ENGLISH', 1, '2023/2024', 'AHMAD ARIFIN', 1, '20:00', '21:40', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
+    ('22222222-2222-4222-8222-000000000003', v_user_id, '11111111-1111-4111-8111-000000000001', 'ALGORITMA DAN PEMROGRAMAN I', 1, '2023/2024', 'I MADE SUGI ARDANA', 2, '18:20', '20:00', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
+    ('22222222-2222-4222-8222-000000000004', v_user_id, '11111111-1111-4111-8111-000000000007', 'LOGIKA INFORMATIKA', 1, '2023/2024', 'ENDAR NIRMALA', 2, '20:00', '21:40', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
+    ('22222222-2222-4222-8222-000000000005', v_user_id, '11111111-1111-4111-8111-000000000006', 'KALKULUS I', 1, '2023/2024', 'JUPRON', 3, '18:20', '20:00', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
+    ('22222222-2222-4222-8222-000000000006', v_user_id, '11111111-1111-4111-8111-000000000004', 'PENDIDIKAN PANCASILA', 1, '2023/2024', 'MOHADIB', 3, '20:00', '21:40', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
+    ('22222222-2222-4222-8222-000000000007', v_user_id, '11111111-1111-4111-8111-000000000008', 'FISIKA DASAR', 1, '2023/2024', 'EKO SUTONO', 4, '18:20', '20:00', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15),
+    ('22222222-2222-4222-8222-000000000008', v_user_id, '11111111-1111-4111-8111-000000000003', 'PENDIDIKAN AGAMA', 1, '2023/2024', 'FATHUDIN ALI', 4, '20:00', '21:40', 'V.303', 'Gedung Viktor UNPAM', 'Kelas 01TPLM005 • Periode 1 (4 Sep 2023 - 23 Des 2023)', 'reguler', 15)
   ON CONFLICT (id) DO UPDATE SET
     course_name = EXCLUDED.course_name,
+    semester = EXCLUDED.semester,
+    academic_year = EXCLUDED.academic_year,
     lecturer = EXCLUDED.lecturer,
     day_of_week = EXCLUDED.day_of_week,
     start_time = EXCLUDED.start_time,

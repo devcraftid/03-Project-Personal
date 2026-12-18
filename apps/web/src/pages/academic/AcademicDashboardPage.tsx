@@ -18,7 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/db/dexie';
 import { useEntityList } from '@/hooks/useEntities';
-import { AGENDA_CATEGORY_LABELS, ASSIGNMENT_STATUS_LABELS, computeCourseStats, DAY_NAMES, EXAM_TYPE_LABELS } from '@/lib/academic';
+import { AGENDA_CATEGORY_LABELS, ASSIGNMENT_STATUS_LABELS, computeCourseStats, DAY_NAMES, EXAM_TYPE_LABELS, resolveScheduleTerm } from '@/lib/academic';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
 
 export function AcademicDashboardPage() {
@@ -68,14 +68,30 @@ export function AcademicDashboardPage() {
     [advisings],
   );
 
+  const courseMap = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
+
   const jsDay = new Date().getDay();
   const todayDayNum = jsDay === 0 ? 7 : jsDay;
+  const activeScheduleTerm = useMemo(() => {
+    if (schedules.length === 0) return null;
+    const withTerms = schedules.map((s) => resolveScheduleTerm(s, courseMap));
+    const exactMatch = withTerms.find((t) => t.semester === activeSemester);
+    if (exactMatch) return exactMatch;
+    return withTerms.sort((a, b) => b.semester - a.semester || b.academicYear.localeCompare(a.academicYear))[0];
+  }, [schedules, courseMap, activeSemester]);
+
   const todayClasses = useMemo(
     () =>
       schedules
-        .filter((s) => s.dayOfWeek === todayDayNum)
+        .filter((s) => {
+          if (s.dayOfWeek !== todayDayNum) return false;
+          if (!activeScheduleTerm) return true;
+          const term = resolveScheduleTerm(s, courseMap);
+          return term.semester === activeScheduleTerm.semester &&
+            (!term.academicYear || !activeScheduleTerm.academicYear || term.academicYear === activeScheduleTerm.academicYear);
+        })
         .sort((a, b) => a.startTime.localeCompare(b.startTime)),
-    [schedules, todayDayNum],
+    [schedules, courseMap, todayDayNum, activeScheduleTerm],
   );
 
   const weekAgendas = useMemo(() => {
@@ -272,17 +288,20 @@ export function AcademicDashboardPage() {
             {todayClasses.length === 0 ? (
               <p className="text-xs text-muted-foreground py-4 text-center">Tidak ada jadwal kuliah hari ini.</p>
             ) : (
-              todayClasses.map((s) => (
-                <div key={s.id} className="rounded-lg border p-2.5 text-xs space-y-0.5">
-                  <div className="flex items-center justify-between gap-2 font-semibold">
-                    <span className="swipe-x min-w-0">{s.courseName}</span>
-                    <Badge variant="outline" className="shrink-0">{s.startTime}-{s.endTime}</Badge>
+              todayClasses.map((s) => {
+                const term = resolveScheduleTerm(s, courseMap);
+                return (
+                  <div key={s.id} className="rounded-lg border p-2.5 text-xs space-y-0.5">
+                    <div className="flex items-center justify-between gap-2 font-semibold">
+                      <span className="swipe-x min-w-0">{s.courseName}</span>
+                      <Badge variant="outline" className="shrink-0">{s.startTime}-{s.endTime}</Badge>
+                    </div>
+                    <p className="text-muted-foreground">
+                      {term.label} • {s.room || 'Ruang belum diatur'} {s.building ? `• ${s.building}` : ''} • {s.lecturer || '-'}
+                    </p>
                   </div>
-                  <p className="text-muted-foreground">
-                    {s.room || 'Ruang belum diatur'} {s.building ? `• ${s.building}` : ''} • {s.lecturer || '-'}
-                  </p>
-                </div>
-              ))
+                );
+              })
             )}
           </CardContent>
         </Card>

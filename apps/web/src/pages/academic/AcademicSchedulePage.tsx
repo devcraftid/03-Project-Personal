@@ -7,10 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { useEntityActions, useEntityList } from '@/hooks/useEntities';
-import { AGENDA_CATEGORY_LABELS, DAY_NAMES, detectScheduleConflicts, nextOccurrenceForDayOfWeek } from '@/lib/academic';
+import { AGENDA_CATEGORY_LABELS, DAY_NAMES, detectScheduleConflicts, nextOccurrenceForDayOfWeek, resolveScheduleTerm } from '@/lib/academic';
 import { formatDate, toLocalDateInput } from '@/lib/utils';
 
 export function AcademicSchedulePage() {
+  const profiles = useEntityList('studentProfiles');
   const courses = useEntityList('courses');
   const schedules = useEntityList('courseSchedules');
   const agendas = useEntityList('academicAgendas');
@@ -22,6 +23,7 @@ export function AcademicSchedulePage() {
     const d = new Date().getDay();
     return d === 0 ? 7 : d;
   });
+  const [selectedTerm, setSelectedTerm] = useState<string>('all');
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Schedule modal
@@ -29,6 +31,8 @@ export function AcademicSchedulePage() {
   const [editingSched, setEditingSched] = useState<CourseScheduleEntity | null>(null);
   const [sCourseId, setSCourseId] = useState('');
   const [sCourseName, setSCourseName] = useState('');
+  const [sSemester, setSSemester] = useState(1);
+  const [sAcademicYear, setSAcademicYear] = useState('');
   const [sLecturer, setSLecturer] = useState('');
   const [sDay, setSDay] = useState(1);
   const [sStart, setSStart] = useState('08:00');
@@ -53,12 +57,48 @@ export function AcademicSchedulePage() {
   const [aNotes, setANotes] = useState('');
   const [aRemMin, setARemMin] = useState(60);
 
-  const conflictIds = useMemo(() => detectScheduleConflicts(schedules), [schedules]);
+  const courseMap = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
+  const termOptions = useMemo(() => {
+    const map = new Map<string, { key: string; semester: number; academicYear: string; label: string; count: number }>();
+    for (const s of schedules) {
+      const term = resolveScheduleTerm(s, courseMap);
+      const prev = map.get(term.key);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        map.set(term.key, { ...term, count: 1 });
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => a.semester - b.semester || a.academicYear.localeCompare(b.academicYear),
+    );
+  }, [schedules, courseMap]);
+
+  const effectiveSelectedTerm = useMemo(() => {
+    if (selectedTerm === 'all') return 'all';
+    return termOptions.some((t) => t.key === selectedTerm) ? selectedTerm : 'all';
+  }, [selectedTerm, termOptions]);
+
+  const visibleSchedules = useMemo(() => {
+    if (effectiveSelectedTerm === 'all') return schedules;
+    return schedules.filter((s) => resolveScheduleTerm(s, courseMap).key === effectiveSelectedTerm);
+  }, [schedules, courseMap, effectiveSelectedTerm]);
+
+  const conflictIds = useMemo(() => detectScheduleConflicts(visibleSchedules, courseMap), [visibleSchedules, courseMap]);
 
   const openNewSched = () => {
+    const activeSem = profiles[0]?.activeSemester ?? 1;
+    const activeYear =
+      courses.find((c) => c.semester === activeSem && c.academicYear)?.academicYear ??
+      termOptions[termOptions.length - 1]?.academicYear ??
+      '';
+    const selectedMeta =
+      effectiveSelectedTerm !== 'all' ? termOptions.find((t) => t.key === effectiveSelectedTerm) : undefined;
     setEditingSched(null);
     setSCourseId('');
     setSCourseName('');
+    setSSemester(selectedMeta?.semester ?? activeSem);
+    setSAcademicYear(selectedMeta?.academicYear ?? activeYear);
     setSLecturer('');
     setSDay(selectedDay);
     setSStart('08:00');
@@ -74,9 +114,12 @@ export function AcademicSchedulePage() {
   };
 
   const openEditSched = (s: CourseScheduleEntity) => {
+    const term = resolveScheduleTerm(s, courseMap);
     setEditingSched(s);
     setSCourseId(s.courseId || '');
     setSCourseName(s.courseName);
+    setSSemester(term.semester);
+    setSAcademicYear(term.academicYear);
     setSLecturer(s.lecturer);
     setSDay(s.dayOfWeek);
     setSStart(s.startTime);
@@ -98,6 +141,8 @@ export function AcademicSchedulePage() {
       ...(editingSched ?? {}),
       courseId: sCourseId || null,
       courseName: sCourseName.trim(),
+      semester: Number(sSemester) || 1,
+      academicYear: sAcademicYear.trim(),
       lecturer: sLecturer.trim(),
       dayOfWeek: Number(sDay),
       startTime: sStart,
@@ -258,7 +303,31 @@ export function AcademicSchedulePage() {
           {conflictIds.size > 0 && (
             <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs flex items-center gap-2 text-destructive">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>Terdeteksi <strong>{conflictIds.size}</strong> jadwal dengan jam yang bentrok di hari yang sama. Periksa tanda merah di bawah.</span>
+              <span>Terdeteksi <strong>{conflictIds.size}</strong> jadwal bentrok pada semester & hari yang sama. Periksa tanda merah di bawah.</span>
+            </div>
+          )}
+
+          {termOptions.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              <Button
+                size="sm"
+                variant={effectiveSelectedTerm === 'all' ? 'default' : 'outline'}
+                className="shrink-0"
+                onClick={() => setSelectedTerm('all')}
+              >
+                Semua Semester ({schedules.length})
+              </Button>
+              {termOptions.map((term) => (
+                <Button
+                  key={term.key}
+                  size="sm"
+                  variant={effectiveSelectedTerm === term.key ? 'default' : 'outline'}
+                  className="shrink-0"
+                  onClick={() => setSelectedTerm(term.key)}
+                >
+                  {term.label} ({term.count})
+                </Button>
+              ))}
             </div>
           )}
 
@@ -282,7 +351,7 @@ export function AcademicSchedulePage() {
           {viewMode === 'mingguan' ? (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {[1, 2, 3, 4, 5, 6].map((dayNum) => {
-                const dayList = schedules
+                const dayList = visibleSchedules
                   .filter((s) => s.dayOfWeek === dayNum)
                   .sort((a, b) => a.startTime.localeCompare(b.startTime));
                 return (
@@ -297,22 +366,26 @@ export function AcademicSchedulePage() {
                       ) : (
                         dayList.map((s) => {
                           const isConflict = conflictIds.has(s.id);
+                          const term = resolveScheduleTerm(s, courseMap);
                           return (
                             <div
                               key={s.id}
                               className={`rounded-xl border p-3 text-xs space-y-1.5 ${isConflict ? 'border-destructive bg-destructive/5' : ''}`}
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <button type="button" onClick={() => openEditSched(s)} className="text-left font-semibold hover:underline">
+                                <button type="button" onClick={() => openEditSched(s)} className="text-left font-semibold hover:underline swipe-x min-w-0">
                                   {s.courseName}
                                 </button>
-                                <Badge variant={isConflict ? 'destructive' : s.scheduleType === 'online' ? 'default' : s.scheduleType === 'pengganti' ? 'warning' : 'secondary'}>
+                                <Badge variant={isConflict ? 'destructive' : s.scheduleType === 'online' ? 'default' : s.scheduleType === 'pengganti' ? 'warning' : 'secondary'} className="shrink-0">
                                   {isConflict ? 'Bentrok' : s.scheduleType}
                                 </Badge>
                               </div>
-                              <p className="text-muted-foreground flex items-center gap-1">
-                                <Clock className="h-3 w-3" /> {s.startTime} – {s.endTime}
-                              </p>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge variant="outline" className="text-[10px] px-1.5 py-0">{term.label}</Badge>
+                                <span className="text-muted-foreground flex items-center gap-1">
+                                  <Clock className="h-3 w-3" /> {s.startTime} – {s.endTime}
+                                </span>
+                              </div>
                               <p className="text-muted-foreground">{s.room || '-'} {s.building ? `(${s.building})` : ''} • {s.lecturer || '-'}</p>
                               <div className="flex flex-wrap gap-1 pt-1">
                                 {s.onlineLink && (
@@ -343,18 +416,24 @@ export function AcademicSchedulePage() {
             </div>
           ) : (
             <div className="space-y-2.5">
-              {schedules
+              {visibleSchedules
                 .filter((s) => (viewMode === 'harian' ? s.dayOfWeek === selectedDay : true))
-                .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime))
+                .sort((a, b) => {
+                  const ta = resolveScheduleTerm(a, courseMap);
+                  const tb = resolveScheduleTerm(b, courseMap);
+                  return ta.semester - tb.semester || a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime);
+                })
                 .map((s) => {
                   const isConflict = conflictIds.has(s.id);
+                  const term = resolveScheduleTerm(s, courseMap);
                   return (
                     <Card key={s.id} className={isConflict ? 'border-destructive' : ''}>
                       <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="cursor-pointer" onClick={() => openEditSched(s)}>
-                          <div className="flex items-center gap-2">
+                        <div className="cursor-pointer min-w-0 flex-1" onClick={() => openEditSched(s)}>
+                          <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="outline">{DAY_NAMES[s.dayOfWeek]}</Badge>
-                            <span className="font-semibold text-sm">{s.courseName}</span>
+                            <Badge variant="outline">{term.label}</Badge>
+                            <span className="font-semibold text-sm swipe-x min-w-0">{s.courseName}</span>
                             {isConflict && <Badge variant="destructive">Bentrok</Badge>}
                             <Badge variant="secondary">{s.scheduleType}</Badge>
                           </div>
@@ -362,7 +441,7 @@ export function AcademicSchedulePage() {
                             {s.startTime} – {s.endTime} • {s.room || 'Ruang -'} {s.building ? `(${s.building})` : ''} • {s.lecturer || '-'}
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <Button size="sm" variant="outline" onClick={() => void syncScheduleToMainCalendar(s)}>
                             <BellRing className="h-3.5 w-3.5" /> Sinkron Kalender & Pengingat
                           </Button>
@@ -435,6 +514,8 @@ export function AcademicSchedulePage() {
                   const found = courses.find((c) => c.id === id);
                   if (found) {
                     setSCourseName(found.name);
+                    setSSemester(found.semester || 1);
+                    setSAcademicYear(found.academicYear || '');
                     if (!sLecturer) setSLecturer(found.lecturer);
                     if (!sRoom) setSRoom(found.room);
                   }
@@ -442,13 +523,23 @@ export function AcademicSchedulePage() {
               >
                 <option value="">Input manual</option>
                 {courses.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name} (Sem {c.semester})</option>
+                  <option key={c.id} value={c.id}>{c.name} (Sem {c.semester}{c.academicYear ? ` • ${c.academicYear}` : ''})</option>
                 ))}
               </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Nama Mata Kuliah</Label>
               <Input required value={sCourseName} onChange={(e) => setSCourseName(e.target.value)} />
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Semester</Label>
+              <Input type="number" min={1} max={14} required value={sSemester} onChange={(e) => setSSemester(Number(e.target.value) || 1)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Tahun Akademik</Label>
+              <Input value={sAcademicYear} onChange={(e) => setSAcademicYear(e.target.value)} placeholder="mis. 2023/2024" />
             </div>
           </div>
           <div className="grid sm:grid-cols-3 gap-3">

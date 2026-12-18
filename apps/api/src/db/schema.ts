@@ -546,6 +546,8 @@ export const courseSchedules = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     courseId: uuid('course_id').references(() => courses.id, { onDelete: 'set null' }),
     courseName: text('course_name').notNull(),
+    semester: integer('semester').notNull().default(1),
+    academicYear: text('academic_year').notNull().default(''),
     lecturer: text('lecturer').notNull().default(''),
     dayOfWeek: integer('day_of_week').notNull().default(1),
     startTime: text('start_time').notNull(),
