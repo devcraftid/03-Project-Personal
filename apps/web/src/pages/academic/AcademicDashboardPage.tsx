@@ -18,7 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/db/dexie';
 import { useEntityList } from '@/hooks/useEntities';
-import { AGENDA_CATEGORY_LABELS, ASSIGNMENT_STATUS_LABELS, computeCourseStats, DAY_NAMES, EXAM_TYPE_LABELS, resolveScheduleTerm } from '@/lib/academic';
+import { AGENDA_CATEGORY_LABELS, ASSIGNMENT_STATUS_LABELS, computeCourseStats, DAY_NAMES, EXAM_TYPE_LABELS, getDayCardTheme, getSemesterBadgeClass, resolveScheduleTerm } from '@/lib/academic';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
 
 export function AcademicDashboardPage() {
@@ -290,14 +290,20 @@ export function AcademicDashboardPage() {
             ) : (
               todayClasses.map((s) => {
                 const term = resolveScheduleTerm(s, courseMap);
+                const theme = getDayCardTheme(s.dayOfWeek);
                 return (
-                  <div key={s.id} className="rounded-lg border p-2.5 text-xs space-y-0.5">
+                  <div key={s.id} className={`rounded-lg border p-2.5 text-xs space-y-1 ${theme.itemCard}`}>
                     <div className="flex items-center justify-between gap-2 font-semibold">
                       <span className="swipe-x min-w-0">{s.courseName}</span>
-                      <Badge variant="outline" className="shrink-0">{s.startTime}-{s.endTime}</Badge>
+                      <span className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${theme.timePill}`}>
+                        {s.startTime}-{s.endTime}
+                      </span>
                     </div>
-                    <p className="text-muted-foreground">
-                      {term.label} • {s.room || 'Ruang belum diatur'} {s.building ? `• ${s.building}` : ''} • {s.lecturer || '-'}
+                    <p className="text-muted-foreground flex flex-wrap items-center gap-1.5">
+                      <span className={`inline-flex items-center rounded border px-1.5 py-0 text-[10px] font-semibold ${getSemesterBadgeClass(term.semester)}`}>
+                        {term.label}
+                      </span>
+                      <span>{s.room || 'Ruang belum diatur'} {s.building ? `• ${s.building}` : ''} • {s.lecturer || '-'}</span>
                     </p>
                   </div>
                 );

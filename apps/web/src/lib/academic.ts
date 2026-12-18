@@ -18,6 +18,94 @@ export const DAY_NAMES: Record<number, string> = {
   7: 'Minggu',
 };
 
+export interface DayCardTheme {
+  dayCard: string;
+  dayHeader: string;
+  dayTitle: string;
+  dayCountBadge: string;
+  itemCard: string;
+  timePill: string;
+}
+
+const DEFAULT_DAY_THEME: DayCardTheme = {
+  dayCard: 'border-slate-200/80 dark:border-slate-700/60 bg-gradient-to-b from-slate-50/70 to-background dark:from-slate-900/40 dark:to-background',
+  dayHeader: 'border-b border-slate-200/60 dark:border-slate-700/40 bg-slate-500/10',
+  dayTitle: 'text-slate-700 dark:text-slate-200',
+  dayCountBadge: 'bg-slate-600 text-white border-transparent',
+  itemCard: 'border-slate-200/80 dark:border-slate-700/50 border-l-4 border-l-slate-500 bg-background/95 dark:bg-card/90 shadow-xs',
+  timePill: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-300/60 dark:border-slate-600/50',
+};
+
+export const DAY_CARD_THEMES: Record<number, DayCardTheme> = {
+  1: {
+    dayCard: 'border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-b from-indigo-50/70 to-background dark:from-indigo-950/30 dark:to-background',
+    dayHeader: 'border-b border-indigo-200/60 dark:border-indigo-500/20 bg-indigo-500/10',
+    dayTitle: 'text-indigo-700 dark:text-indigo-300',
+    dayCountBadge: 'bg-indigo-600 text-white border-transparent',
+    itemCard: 'border-indigo-200/80 dark:border-indigo-500/30 border-l-4 border-l-indigo-500 bg-background/95 dark:bg-card/90 shadow-xs',
+    timePill: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-300/60 dark:border-indigo-500/30',
+  },
+  2: {
+    dayCard: 'border-emerald-200/80 dark:border-emerald-500/30 bg-gradient-to-b from-emerald-50/70 to-background dark:from-emerald-950/30 dark:to-background',
+    dayHeader: 'border-b border-emerald-200/60 dark:border-emerald-500/20 bg-emerald-500/10',
+    dayTitle: 'text-emerald-700 dark:text-emerald-300',
+    dayCountBadge: 'bg-emerald-600 text-white border-transparent',
+    itemCard: 'border-emerald-200/80 dark:border-emerald-500/30 border-l-4 border-l-emerald-500 bg-background/95 dark:bg-card/90 shadow-xs',
+    timePill: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-300/60 dark:border-emerald-500/30',
+  },
+  3: {
+    dayCard: 'border-violet-200/80 dark:border-violet-500/30 bg-gradient-to-b from-violet-50/70 to-background dark:from-violet-950/30 dark:to-background',
+    dayHeader: 'border-b border-violet-200/60 dark:border-violet-500/20 bg-violet-500/10',
+    dayTitle: 'text-violet-700 dark:text-violet-300',
+    dayCountBadge: 'bg-violet-600 text-white border-transparent',
+    itemCard: 'border-violet-200/80 dark:border-violet-500/30 border-l-4 border-l-violet-500 bg-background/95 dark:bg-card/90 shadow-xs',
+    timePill: 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-300/60 dark:border-violet-500/30',
+  },
+  4: {
+    dayCard: 'border-amber-200/80 dark:border-amber-500/30 bg-gradient-to-b from-amber-50/70 to-background dark:from-amber-950/30 dark:to-background',
+    dayHeader: 'border-b border-amber-200/60 dark:border-amber-500/20 bg-amber-500/10',
+    dayTitle: 'text-amber-700 dark:text-amber-300',
+    dayCountBadge: 'bg-amber-600 text-white border-transparent',
+    itemCard: 'border-amber-200/80 dark:border-amber-500/30 border-l-4 border-l-amber-500 bg-background/95 dark:bg-card/90 shadow-xs',
+    timePill: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-300/60 dark:border-amber-500/30',
+  },
+  5: {
+    dayCard: 'border-cyan-200/80 dark:border-cyan-500/30 bg-gradient-to-b from-cyan-50/70 to-background dark:from-cyan-950/30 dark:to-background',
+    dayHeader: 'border-b border-cyan-200/60 dark:border-cyan-500/20 bg-cyan-500/10',
+    dayTitle: 'text-cyan-700 dark:text-cyan-300',
+    dayCountBadge: 'bg-cyan-600 text-white border-transparent',
+    itemCard: 'border-cyan-200/80 dark:border-cyan-500/30 border-l-4 border-l-cyan-500 bg-background/95 dark:bg-card/90 shadow-xs',
+    timePill: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-300/60 dark:border-cyan-500/30',
+  },
+  6: {
+    dayCard: 'border-rose-200/80 dark:border-rose-500/30 bg-gradient-to-b from-rose-50/70 to-background dark:from-rose-950/30 dark:to-background',
+    dayHeader: 'border-b border-rose-200/60 dark:border-rose-500/20 bg-rose-500/10',
+    dayTitle: 'text-rose-700 dark:text-rose-300',
+    dayCountBadge: 'bg-rose-600 text-white border-transparent',
+    itemCard: 'border-rose-200/80 dark:border-rose-500/30 border-l-4 border-l-rose-500 bg-background/95 dark:bg-card/90 shadow-xs',
+    timePill: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-300/60 dark:border-rose-500/30',
+  },
+  7: DEFAULT_DAY_THEME,
+};
+
+export function getDayCardTheme(dayOfWeek: number): DayCardTheme {
+  return DAY_CARD_THEMES[dayOfWeek] ?? DEFAULT_DAY_THEME;
+}
+
+const SEMESTER_BADGE_CLASSES = [
+  'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-300/60 dark:border-indigo-500/30',
+  'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300/60 dark:border-emerald-500/30',
+  'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-300/60 dark:border-violet-500/30',
+  'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300/60 dark:border-amber-500/30',
+  'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-300/60 dark:border-cyan-500/30',
+  'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-300/60 dark:border-rose-500/30',
+];
+
+export function getSemesterBadgeClass(semester: number): string {
+  const idx = Math.max(0, (semester || 1) - 1) % SEMESTER_BADGE_CLASSES.length;
+  return SEMESTER_BADGE_CLASSES[idx];
+}
+
 export const AGENDA_CATEGORY_LABELS: Record<string, string> = {
   awal_semester: 'Awal Semester',
   akhir_semester: 'Akhir Semester',

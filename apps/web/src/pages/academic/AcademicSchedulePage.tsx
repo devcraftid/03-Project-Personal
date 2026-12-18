@@ -1,5 +1,5 @@
 import type { AcademicAgendaCategory, AcademicAgendaEntity, CourseScheduleEntity } from '@mylife/shared';
-import { AlertTriangle, BellRing, Calendar as CalIcon, CalendarSync, Clock, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, BellRing, Calendar as CalIcon, CalendarSync, Clock, ExternalLink, MapPin, Plus, Trash2, User } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { useEntityActions, useEntityList } from '@/hooks/useEntities';
-import { AGENDA_CATEGORY_LABELS, DAY_NAMES, detectScheduleConflicts, nextOccurrenceForDayOfWeek, resolveScheduleTerm } from '@/lib/academic';
+import { AGENDA_CATEGORY_LABELS, DAY_NAMES, detectScheduleConflicts, getDayCardTheme, getSemesterBadgeClass, nextOccurrenceForDayOfWeek, resolveScheduleTerm } from '@/lib/academic';
 import { formatDate, toLocalDateInput } from '@/lib/utils';
 
 export function AcademicSchedulePage() {
@@ -23,7 +23,7 @@ export function AcademicSchedulePage() {
     const d = new Date().getDay();
     return d === 0 ? 7 : d;
   });
-  const [selectedTerm, setSelectedTerm] = useState<string>('all');
+  const [selectedTerm, setSelectedTerm] = useState<string>('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Schedule modal
@@ -76,8 +76,11 @@ export function AcademicSchedulePage() {
 
   const effectiveSelectedTerm = useMemo(() => {
     if (selectedTerm === 'all') return 'all';
-    return termOptions.some((t) => t.key === selectedTerm) ? selectedTerm : 'all';
-  }, [selectedTerm, termOptions]);
+    if (selectedTerm && termOptions.some((t) => t.key === selectedTerm)) return selectedTerm;
+    const activeSem = profiles[0]?.activeSemester;
+    const activeOpt = activeSem ? termOptions.find((t) => t.semester === activeSem) : undefined;
+    return activeOpt?.key ?? termOptions[termOptions.length - 1]?.key ?? 'all';
+  }, [selectedTerm, termOptions, profiles]);
 
   const visibleSchedules = useMemo(() => {
     if (effectiveSelectedTerm === 'all') return schedules;
@@ -308,26 +311,35 @@ export function AcademicSchedulePage() {
           )}
 
           {termOptions.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
               <Button
                 size="sm"
                 variant={effectiveSelectedTerm === 'all' ? 'default' : 'outline'}
-                className="shrink-0"
+                className="shrink-0 rounded-full"
                 onClick={() => setSelectedTerm('all')}
               >
-                Semua Semester ({schedules.length})
+                Semua ({schedules.length})
               </Button>
-              {termOptions.map((term) => (
-                <Button
-                  key={term.key}
-                  size="sm"
-                  variant={effectiveSelectedTerm === term.key ? 'default' : 'outline'}
-                  className="shrink-0"
-                  onClick={() => setSelectedTerm(term.key)}
-                >
-                  {term.label} ({term.count})
-                </Button>
-              ))}
+              {termOptions.map((term) => {
+                const isActive = effectiveSelectedTerm === term.key;
+                return (
+                  <button
+                    key={term.key}
+                    type="button"
+                    onClick={() => setSelectedTerm(term.key)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
+                      isActive
+                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                        : `${getSemesterBadgeClass(term.semester)} hover:opacity-90`
+                    }`}
+                  >
+                    <span>{term.label}</span>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-background/70 text-foreground'}`}>
+                      {term.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -350,69 +362,110 @@ export function AcademicSchedulePage() {
 
           {viewMode === 'mingguan' ? (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {[1, 2, 3, 4, 5, 6].map((dayNum) => {
-                const dayList = visibleSchedules
-                  .filter((s) => s.dayOfWeek === dayNum)
-                  .sort((a, b) => a.startTime.localeCompare(b.startTime));
-                return (
-                  <Card key={dayNum}>
-                    <CardHeader className="pb-2 flex flex-row items-center justify-between">
-                      <CardTitle className="text-sm">{DAY_NAMES[dayNum]}</CardTitle>
-                      <Badge variant="outline">{dayList.length}</Badge>
-                    </CardHeader>
-                    <CardContent className="space-y-2.5">
-                      {dayList.length === 0 ? (
-                        <p className="text-xs text-muted-foreground py-3 text-center">Kosong</p>
-                      ) : (
-                        dayList.map((s) => {
-                          const isConflict = conflictIds.has(s.id);
-                          const term = resolveScheduleTerm(s, courseMap);
-                          return (
-                            <div
-                              key={s.id}
-                              className={`rounded-xl border p-3 text-xs space-y-1.5 ${isConflict ? 'border-destructive bg-destructive/5' : ''}`}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <button type="button" onClick={() => openEditSched(s)} className="text-left font-semibold hover:underline swipe-x min-w-0">
+              {[1, 2, 3, 4, 5, 6, 7]
+                .map((dayNum) => ({
+                  dayNum,
+                  dayList: visibleSchedules
+                    .filter((s) => s.dayOfWeek === dayNum)
+                    .sort((a, b) => a.startTime.localeCompare(b.startTime)),
+                }))
+                .filter(({ dayNum, dayList }) => dayNum <= 5 || dayList.length > 0)
+                .map(({ dayNum, dayList }) => {
+                  const theme = getDayCardTheme(dayNum);
+                  return (
+                    <Card
+                      key={dayNum}
+                      className={`overflow-hidden transition-all ${dayList.length > 0 ? theme.dayCard : 'opacity-65 border-dashed'}`}
+                    >
+                      <CardHeader className={`py-3 px-4 flex flex-row items-center justify-between ${dayList.length > 0 ? theme.dayHeader : 'border-b bg-muted/30'}`}>
+                        <CardTitle className={`text-sm font-bold tracking-tight ${dayList.length > 0 ? theme.dayTitle : 'text-muted-foreground'}`}>
+                          {DAY_NAMES[dayNum]}
+                        </CardTitle>
+                        <Badge className={dayList.length > 0 ? theme.dayCountBadge : 'bg-muted text-muted-foreground border-transparent'}>
+                          {dayList.length} MK
+                        </Badge>
+                      </CardHeader>
+                      <CardContent className="p-3 space-y-2.5">
+                        {dayList.length === 0 ? (
+                          <p className="text-xs text-muted-foreground py-4 text-center">Tidak ada jadwal</p>
+                        ) : (
+                          dayList.map((s) => {
+                            const isConflict = conflictIds.has(s.id);
+                            const term = resolveScheduleTerm(s, courseMap);
+                            return (
+                              <div
+                                key={s.id}
+                                className={`rounded-xl border p-3 text-xs space-y-2 transition-shadow hover:shadow-md ${
+                                  isConflict ? 'border-destructive border-l-4 border-l-destructive bg-destructive/10' : theme.itemCard
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                                  <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${isConflict ? 'border-destructive/40 bg-destructive/15 text-destructive' : theme.timePill}`}>
+                                    <Clock className="h-3 w-3 shrink-0" />
+                                    {s.startTime} – {s.endTime}
+                                  </span>
+                                  <div className="flex items-center gap-1">
+                                    {effectiveSelectedTerm === 'all' && (
+                                      <span className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${getSemesterBadgeClass(term.semester)}`}>
+                                        Sem {term.semester}
+                                      </span>
+                                    )}
+                                    {(isConflict || s.scheduleType !== 'reguler') && (
+                                      <Badge variant={isConflict ? 'destructive' : s.scheduleType === 'online' ? 'default' : 'warning'} className="text-[10px] px-1.5 py-0">
+                                        {isConflict ? 'Bentrok' : s.scheduleType}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => openEditSched(s)}
+                                  className="block w-full text-left text-[13px] font-bold leading-snug hover:underline swipe-x"
+                                >
                                   {s.courseName}
                                 </button>
-                                <Badge variant={isConflict ? 'destructive' : s.scheduleType === 'online' ? 'default' : s.scheduleType === 'pengganti' ? 'warning' : 'secondary'} className="shrink-0">
-                                  {isConflict ? 'Bentrok' : s.scheduleType}
-                                </Badge>
+
+                                <div className="space-y-1 text-[11px] text-muted-foreground">
+                                  <p className="flex items-center gap-1.5">
+                                    <MapPin className="h-3 w-3 shrink-0" />
+                                    <span className="font-medium text-foreground/85">{s.room || '-'}</span>
+                                    {s.building ? <span className="truncate">• {s.building}</span> : null}
+                                  </p>
+                                  <p className="flex items-center gap-1.5 swipe-x">
+                                    <User className="h-3 w-3 shrink-0" />
+                                    <span>{s.lecturer || '-'}</span>
+                                  </p>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-1 pt-1 border-t border-border/50">
+                                  <div className="flex items-center gap-1">
+                                    {s.onlineLink && (
+                                      <a
+                                        href={s.onlineLink}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline mr-1"
+                                      >
+                                        <ExternalLink className="h-3 w-3" /> Online
+                                      </a>
+                                    )}
+                                    <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => void syncScheduleToMainCalendar(s)}>
+                                      <CalendarSync className="h-3 w-3" /> Sinkron
+                                    </Button>
+                                  </div>
+                                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-destructive" onClick={() => void remove('courseSchedules', s.id)}>
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                </div>
                               </div>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <Badge variant="outline" className="text-[10px] px-1.5 py-0">{term.label}</Badge>
-                                <span className="text-muted-foreground flex items-center gap-1">
-                                  <Clock className="h-3 w-3" /> {s.startTime} – {s.endTime}
-                                </span>
-                              </div>
-                              <p className="text-muted-foreground">{s.room || '-'} {s.building ? `(${s.building})` : ''} • {s.lecturer || '-'}</p>
-                              <div className="flex flex-wrap gap-1 pt-1">
-                                {s.onlineLink && (
-                                  <a
-                                    href={s.onlineLink}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline mr-2"
-                                  >
-                                    <ExternalLink className="h-3 w-3" /> Kelas Online
-                                  </a>
-                                )}
-                                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => void syncScheduleToMainCalendar(s)}>
-                                  <CalendarSync className="h-3 w-3" /> Sinkron Kalender
-                                </Button>
-                                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-destructive" onClick={() => void remove('courseSchedules', s.id)}>
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
+                            );
+                          })
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -426,24 +479,31 @@ export function AcademicSchedulePage() {
                 .map((s) => {
                   const isConflict = conflictIds.has(s.id);
                   const term = resolveScheduleTerm(s, courseMap);
+                  const theme = getDayCardTheme(s.dayOfWeek);
                   return (
-                    <Card key={s.id} className={isConflict ? 'border-destructive' : ''}>
+                    <Card key={s.id} className={isConflict ? 'border-destructive border-l-4 border-l-destructive bg-destructive/5' : theme.itemCard}>
                       <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="cursor-pointer min-w-0 flex-1" onClick={() => openEditSched(s)}>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="outline">{DAY_NAMES[s.dayOfWeek]}</Badge>
-                            <Badge variant="outline">{term.label}</Badge>
-                            <span className="font-semibold text-sm swipe-x min-w-0">{s.courseName}</span>
+                        <div className="cursor-pointer min-w-0 flex-1 space-y-1.5" onClick={() => openEditSched(s)}>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge className={theme.dayCountBadge}>{DAY_NAMES[s.dayOfWeek]}</Badge>
+                            <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${theme.timePill}`}>
+                              <Clock className="h-3 w-3" /> {s.startTime} – {s.endTime}
+                            </span>
+                            <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getSemesterBadgeClass(term.semester)}`}>
+                              {term.label}
+                            </span>
                             {isConflict && <Badge variant="destructive">Bentrok</Badge>}
-                            <Badge variant="secondary">{s.scheduleType}</Badge>
+                            {s.scheduleType !== 'reguler' && <Badge variant="secondary">{s.scheduleType}</Badge>}
                           </div>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {s.startTime} – {s.endTime} • {s.room || 'Ruang -'} {s.building ? `(${s.building})` : ''} • {s.lecturer || '-'}
+                          <p className="font-bold text-sm swipe-x">{s.courseName}</p>
+                          <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" /> {s.room || 'Ruang -'} {s.building ? `(${s.building})` : ''}</span>
+                            <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> {s.lecturer || '-'}</span>
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <Button size="sm" variant="outline" onClick={() => void syncScheduleToMainCalendar(s)}>
-                            <BellRing className="h-3.5 w-3.5" /> Sinkron Kalender & Pengingat
+                            <BellRing className="h-3.5 w-3.5" /> Sinkron & Pengingat
                           </Button>
                           <Button size="icon" variant="ghost" onClick={() => void remove('courseSchedules', s.id)}>
                             <Trash2 className="h-4 w-4 text-destructive" />
