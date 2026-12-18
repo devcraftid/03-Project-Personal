@@ -1,6 +1,7 @@
 import type { UserProfile } from '@mylife/shared';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
+  ApiError,
   authApi,
   clearStoredAuth,
   getStoredTokens,
@@ -47,9 +48,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const cached = getStoredUser();
         setUser(cached);
       }
-    } catch {
+    } catch (err) {
       const cached = getStoredUser();
-      if (!navigator.onLine && cached) {
+      const isUnauthorized = err instanceof ApiError && err.status === 401;
+      if (!isUnauthorized && cached) {
         setUser(cached);
       } else {
         clearStoredAuth();
