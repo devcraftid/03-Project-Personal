@@ -35,7 +35,7 @@ export function Modal({
       <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div
         className={cn(
-          'relative z-10 w-full rounded-t-2xl sm:rounded-2xl border bg-card p-5 sm:p-6 pb-safe text-card-foreground shadow-xl max-h-[92vh] overflow-y-auto',
+          'relative z-10 w-full rounded-t-2xl sm:rounded-2xl border bg-card p-5 sm:p-6 pb-safe text-card-foreground shadow-xl max-h-[90dvh] overflow-y-auto overscroll-contain',
           maxWidthClass,
         )}
       >

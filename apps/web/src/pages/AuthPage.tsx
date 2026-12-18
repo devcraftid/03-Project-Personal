@@ -77,7 +77,7 @@ export function AuthPage() {
     <div
       ref={containerRef}
       onMouseMove={handleContainerMove}
-      className="relative min-h-[100dvh] flex items-center justify-center overflow-x-hidden bg-[#0c0d10] text-zinc-100 px-6 py-8 pt-safe pb-safe"
+      className="relative min-h-[100dvh] flex items-center justify-center overflow-x-clip bg-[#0c0d10] text-zinc-100 px-6 py-8 pt-safe pb-safe"
     >
       {/* Dot matrix backdrop + zero-rerender pointer spotlight */}
       <div

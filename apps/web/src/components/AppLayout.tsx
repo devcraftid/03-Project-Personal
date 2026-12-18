@@ -210,7 +210,7 @@ export function AppLayout() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-clip">
       {/* Top Header (No Left Sidebar) */}
       <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur pt-safe">
         <div className="max-w-7xl mx-auto flex min-h-14 items-center justify-between gap-2 px-3 sm:px-4 lg:px-6">
@@ -324,7 +324,7 @@ export function AppLayout() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 p-3 sm:p-4 lg:p-6 pb-24 max-w-7xl w-full mx-auto min-w-0">
+      <main className="flex-1 p-3 sm:p-4 lg:p-6 pb-28 max-w-7xl w-full mx-auto min-w-0">
         <Outlet />
       </main>
 
@@ -371,8 +371,8 @@ export function AppLayout() {
       {/* Bottom Sheet Grouped Menu ("Semua") */}
       <div
         className={cn(
-          'fixed inset-0 z-50 flex items-end justify-center transition-opacity duration-300 ease-out',
-          menuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
+          'fixed inset-0 z-50 flex items-end justify-center transition-all duration-300 ease-out',
+          menuOpen ? 'visible opacity-100 pointer-events-auto' : 'invisible opacity-0 pointer-events-none',
         )}
         aria-hidden={!menuOpen}
       >
@@ -418,7 +418,7 @@ export function AppLayout() {
           </div>
 
           {/* Scrollable Grouped Menu Cards */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
             {MENU_GROUPS.map((group) => {
               const GroupIcon = group.icon;
               const isOpen = Boolean(openGroups[group.id]);
