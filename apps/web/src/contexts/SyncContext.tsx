@@ -79,19 +79,31 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user, triggerSync]);
 
-  // Initial sync & periodic sync
+  // Initial sync, foreground/focus realtime sync & periodic sync
   useEffect(() => {
     if (!user) return;
-    if (navigator.onLine) {
-      void triggerSync(false);
-    }
-    const intervalSec = user.settings?.autoSyncIntervalSec ?? 30;
-    const timer = window.setInterval(() => {
+    const syncNow = () => {
       if (navigator.onLine) {
         void triggerSync(false);
       }
-    }, Math.max(10, intervalSec) * 1000);
-    return () => window.clearInterval(timer);
+    };
+    syncNow();
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncNow();
+      }
+    };
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const intervalSec = user.settings?.autoSyncIntervalSec ?? 10;
+    const timer = window.setInterval(syncNow, Math.max(10, intervalSec) * 1000);
+    return () => {
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(timer);
+    };
   }, [user, triggerSync]);
 
   // Real Reminder Notification Engine (checks every 15s)
