@@ -80,6 +80,7 @@ function AppRoutes() {
           <Route path="/academic/grades" element={<GradesGpaPage />} />
           <Route path="/academic/krs-khs" element={<KrsKhsPage />} />
           <Route path="/academic/advising" element={<AcademicAdvisingPage />} />
+          <Route path="/academic/folders" element={<ThesisPage />} />
           <Route path="/academic/thesis" element={<ThesisPage />} />
           <Route path="/academic/scholarships" element={<ScholarshipsAchievementsPage />} />
           <Route path="/academic/materials" element={<AcademicMaterialsPage />} />

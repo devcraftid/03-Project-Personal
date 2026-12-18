@@ -29,7 +29,7 @@ const MODULE_MAP: { type: SyncableEntityType; label: string; route: string }[] =
   { type: 'academicAgendas', label: 'Kalender Akademik', route: '/academic/schedule' },
   { type: 'academicEnrollments', label: 'KRS & KHS', route: '/academic/krs-khs' },
   { type: 'academicAdvisings', label: 'Bimbingan Akademik', route: '/academic/advising' },
-  { type: 'thesisRecords', label: 'Skripsi / Tugas Akhir', route: '/academic/thesis' },
+  { type: 'thesisRecords', label: 'Folder/Dokumen', route: '/academic/folders' },
   { type: 'scholarshipsAchievements', label: 'Beasiswa & Prestasi', route: '/academic/scholarships' },
   { type: 'academicMaterials', label: 'Materi & Referensi', route: '/academic/materials' },
   { type: 'academicAdminRecords', label: 'Administrasi & Kelulusan', route: '/academic/administration' },

@@ -30,7 +30,7 @@ export function ArchivePage() {
     academicAgendas: 'Kalender Akademik',
     academicEnrollments: 'KRS & KHS',
     academicAdvisings: 'Bimbingan Akademik',
-    thesisRecords: 'Skripsi / Tugas Akhir',
+    thesisRecords: 'Folder/Dokumen',
     scholarshipsAchievements: 'Beasiswa & Prestasi',
     academicMaterials: 'Materi & Referensi',
     academicAdminRecords: 'Administrasi & Kelulusan',

@@ -29,7 +29,7 @@ const ENTITY_META: Partial<Record<SyncableEntityType, { route: string; label: st
   academicAgendas: { route: '/academic/schedule', label: 'Kalender Akademik' },
   academicEnrollments: { route: '/academic/krs-khs', label: 'KRS & KHS' },
   academicAdvisings: { route: '/academic/advising', label: 'Bimbingan Akademik' },
-  thesisRecords: { route: '/academic/thesis', label: 'Skripsi / TA' },
+  thesisRecords: { route: '/academic/folders', label: 'Folder/Dokumen' },
   scholarshipsAchievements: { route: '/academic/scholarships', label: 'Beasiswa & Prestasi' },
   academicMaterials: { route: '/academic/materials', label: 'Materi & Referensi' },
   academicAdminRecords: { route: '/academic/administration', label: 'Administrasi & Kelulusan' },

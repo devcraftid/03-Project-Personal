@@ -1,423 +1,597 @@
-import type { ThesisChapterItem, ThesisRecordEntity, ThesisSessionInfo } from '@mylife/shared';
-import { BookMarked, CheckSquare, Download, Plus, Save, Upload } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import type { AcademicAttachment, ThesisRecordEntity } from '@mylife/shared';
+import {
+  ArrowLeft,
+  Cloud,
+  Download,
+  ExternalLink,
+  FileText,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  Image as ImageIcon,
+  Link2,
+  Pencil,
+  Search,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input, Label, Select, Textarea } from '@/components/ui/input';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input, Label, Textarea } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { useEntityActions, useEntityList } from '@/hooks/useEntities';
-import { createDefaultThesisChapters, downloadAttachment, readAttachmentFromFile } from '@/lib/academic';
-import { formatDate, newId, toLocalDateInput, toLocalDateTimeInput } from '@/lib/utils';
+import { readAttachmentFromFile } from '@/lib/academic';
+import { formatDate, formatFileSize, newId } from '@/lib/utils';
 
-const EMPTY_SESSION: ThesisSessionInfo = {
-  scheduledAt: null,
-  room: '',
-  examiners: '',
-  requirements: '',
-  checklist: [],
-  status: 'belum',
-  resultNotes: '',
-  revisions: '',
-};
+const FOLDER_COLORS = [
+  '#6366f1',
+  '#0ea5e9',
+  '#10b981',
+  '#f59e0b',
+  '#ec4899',
+  '#8b5cf6',
+  '#ef4444',
+];
+
+function getFolderFiles(folder: ThesisRecordEntity): AcademicAttachment[] {
+  const list: AcademicAttachment[] = [];
+  for (const ch of folder.chapters || []) {
+    if (Array.isArray(ch.files)) {
+      list.push(...ch.files);
+    }
+  }
+  return list;
+}
+
+function buildUpdatedChapters(folder: ThesisRecordEntity | null, nextFiles: AcademicAttachment[]) {
+  const baseChapter = folder?.chapters?.[0] ?? {
+    chapterNo: 1,
+    title: 'Dokumen Folder',
+    status: 'belum' as const,
+    progress: 0,
+    deadline: null,
+    advisorNotes: '',
+    revisionChecklist: [],
+    files: [],
+    submissionHistory: [],
+  };
+  return [{ ...baseChapter, files: nextFiles }];
+}
+
+function normalizeUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
 
 export function ThesisPage() {
-  const records = useEntityList('thesisRecords');
-  const { save } = useEntityActions();
-  const current = records[0] ?? null;
+  const folders = useEntityList('thesisRecords');
+  const { save, remove } = useEntityActions();
 
-  const [tab, setTab] = useState<'info' | 'bab' | 'referensi' | 'sidang'>('info');
-  const [msg, setMsg] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
-  const [title, setTitle] = useState('');
-  const [background, setBackground] = useState('');
-  const [problemIdentification, setProblemIdentification] = useState('');
-  const [problemFormulation, setProblemFormulation] = useState('');
-  const [scopeLimitation, setScopeLimitation] = useState('');
-  const [researchObjective, setResearchObjective] = useState('');
-  const [researchBenefit, setResearchBenefit] = useState('');
-  const [researchMethod, setResearchMethod] = useState('');
-  const [researchObject, setResearchObject] = useState('');
-  const [researchLocation, setResearchLocation] = useState('');
-  const [advisor1, setAdvisor1] = useState('');
-  const [advisor2, setAdvisor2] = useState('');
-  const [overallStatus, setOverallStatus] = useState<ThesisRecordEntity['overallStatus']>('persiapan');
-  const [targetDeadline, setTargetDeadline] = useState('');
-  const [chapters, setChapters] = useState<ThesisChapterItem[]>(createDefaultThesisChapters);
-  const [references, setReferences] = useState<ThesisRecordEntity['references']>([]);
-  const [seminarProposal, setSeminarProposal] = useState<ThesisSessionInfo>(EMPTY_SESSION);
-  const [defense, setDefense] = useState<ThesisSessionInfo>(EMPTY_SESSION);
+  // Modal Tambah/Edit Folder
+  const [folderModal, setFolderModal] = useState(false);
+  const [editingFolder, setEditingFolder] = useState<ThesisRecordEntity | null>(null);
+  const [folderName, setFolderName] = useState('');
+  const [folderDesc, setFolderDesc] = useState('');
+  const [folderColor, setFolderColor] = useState('#6366f1');
 
-  // Reference draft
-  const [refTitle, setRefTitle] = useState('');
-  const [refAuthor, setRefAuthor] = useState('');
-  const [refYear, setRefYear] = useState('');
-  const [refUrl, setRefUrl] = useState('');
-  const [newRevisionItem, setNewRevisionItem] = useState<Record<number, string>>({});
+  // Modal Tambah Link Drive / URL
+  const [linkModal, setLinkModal] = useState(false);
+  const [linkTitle, setLinkTitle] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
 
-  useEffect(() => {
-    if (!current) return;
-    setTitle(current.title);
-    setBackground(current.background);
-    setProblemIdentification(current.problemIdentification);
-    setProblemFormulation(current.problemFormulation);
-    setScopeLimitation(current.scopeLimitation);
-    setResearchObjective(current.researchObjective);
-    setResearchBenefit(current.researchBenefit);
-    setResearchMethod(current.researchMethod);
-    setResearchObject(current.researchObject);
-    setResearchLocation(current.researchLocation);
-    setAdvisor1(current.advisor1);
-    setAdvisor2(current.advisor2);
-    setOverallStatus(current.overallStatus);
-    setTargetDeadline(toLocalDateInput(current.targetDeadline));
-    setChapters(current.chapters?.length ? current.chapters : createDefaultThesisChapters());
-    setReferences(current.references || []);
-    setSeminarProposal(current.seminarProposal || EMPTY_SESSION);
-    setDefense(current.defense || EMPTY_SESSION);
-  }, [current?.id, current?.updatedAt]);
+  // Modal Pratinjau File Upload
+  const [previewFile, setPreviewFile] = useState<AcademicAttachment | null>(null);
 
-  const totalProgress = useMemo(() => {
-    if (chapters.length === 0) return 0;
-    return Math.round(chapters.reduce((s, c) => s + (c.progress || 0), 0) / chapters.length);
-  }, [chapters]);
+  const activeFolder = useMemo(
+    () => folders.find((f) => f.id === activeFolderId) ?? null,
+    [folders, activeFolderId],
+  );
 
-  const saveAll = async (customMsg?: string) => {
-    if (!title.trim()) {
-      setMsg('Judul penelitian wajib diisi terlebih dahulu.');
-      return;
-    }
-    await save('thesisRecords', {
-      ...(current ?? {}),
-      title: title.trim(),
-      background,
-      problemIdentification,
-      problemFormulation,
-      scopeLimitation,
-      researchObjective,
-      researchBenefit,
-      researchMethod,
-      researchObject,
-      researchLocation,
-      advisor1,
-      advisor2,
-      overallStatus,
-      targetDeadline: targetDeadline ? new Date(`${targetDeadline}T23:59:00`).toISOString() : null,
-      chapters,
-      references,
-      seminarProposal,
-      defense,
-      isArchived: false,
+  const filteredFolders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return folders;
+    return folders.filter((f) => {
+      const files = getFolderFiles(f);
+      return (
+        f.title.toLowerCase().includes(q) ||
+        f.background.toLowerCase().includes(q) ||
+        files.some((att) => att.name.toLowerCase().includes(q))
+      );
     });
-    setMsg(customMsg || 'Data Skripsi / Tugas Akhir berhasil disimpan.');
+  }, [folders, search]);
+
+  const activeFiles = useMemo(() => {
+    if (!activeFolder) return [];
+    const files = getFolderFiles(activeFolder);
+    const q = search.trim().toLowerCase();
+    if (!q) return files;
+    return files.filter((f) => f.name.toLowerCase().includes(q));
+  }, [activeFolder, search]);
+
+  const openNewFolder = () => {
+    setEditingFolder(null);
+    setFolderName('');
+    setFolderDesc('');
+    setFolderColor('#6366f1');
+    setFolderModal(true);
   };
 
-  const updateChapter = (no: number, patch: Partial<ThesisChapterItem>) => {
-    setChapters((prev) => prev.map((c) => (c.chapterNo === no ? { ...c, ...patch } : c)));
+  const openEditFolder = (f: ThesisRecordEntity) => {
+    setEditingFolder(f);
+    setFolderName(f.title);
+    setFolderDesc(f.background);
+    setFolderColor(f.researchLocation || '#6366f1');
+    setFolderModal(true);
+  };
+
+  const handleSaveFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!folderName.trim()) return;
+    await save('thesisRecords', {
+      ...(editingFolder ?? {}),
+      title: folderName.trim(),
+      background: folderDesc.trim(),
+      researchLocation: folderColor,
+      chapters: editingFolder?.chapters?.length
+        ? editingFolder.chapters
+        : buildUpdatedChapters(null, []),
+      isArchived: editingFolder?.isArchived ?? false,
+    });
+    setFolderModal(false);
+    setFeedback(editingFolder ? `Folder "${folderName.trim()}" diperbarui.` : `Folder "${folderName.trim()}" dibuat.`);
+  };
+
+  const handleUploadFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = '';
+    if (!activeFolder || selectedFiles.length === 0) return;
+
+    try {
+      const uploaded: AcademicAttachment[] = [];
+      for (const file of selectedFiles) {
+        const att = await readAttachmentFromFile(file, 2.5 * 1024 * 1024);
+        uploaded.push(att);
+      }
+      const nextFiles = [...uploaded, ...getFolderFiles(activeFolder)];
+      await save('thesisRecords', {
+        ...activeFolder,
+        chapters: buildUpdatedChapters(activeFolder, nextFiles),
+      });
+      setFeedback(`${uploaded.length} file berhasil diunggah ke folder "${activeFolder.title}".`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Gagal mengunggah file (maks 2.5 MB per file).');
+    }
+  };
+
+  const handleSaveLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeFolder || !linkUrl.trim()) return;
+    const url = normalizeUrl(linkUrl);
+    const newAtt: AcademicAttachment = {
+      id: newId(),
+      name: linkTitle.trim() || url,
+      url,
+      mimeType: 'text/uri-list',
+      fileSize: 0,
+      dataUrl: null,
+      uploadedAt: new Date().toISOString(),
+    };
+    const nextFiles = [newAtt, ...getFolderFiles(activeFolder)];
+    await save('thesisRecords', {
+      ...activeFolder,
+      chapters: buildUpdatedChapters(activeFolder, nextFiles),
+    });
+    setLinkModal(false);
+    setLinkTitle('');
+    setLinkUrl('');
+    setFeedback(`Link "${newAtt.name}" ditambahkan ke folder "${activeFolder.title}".`);
+  };
+
+  const removeFileFromFolder = async (fileId: string) => {
+    if (!activeFolder) return;
+    const nextFiles = getFolderFiles(activeFolder).filter((f) => f.id !== fileId);
+    await save('thesisRecords', {
+      ...activeFolder,
+      chapters: buildUpdatedChapters(activeFolder, nextFiles),
+    });
+  };
+
+  const openFileItem = (att: AcademicAttachment) => {
+    if (att.url) {
+      window.open(normalizeUrl(att.url), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (att.dataUrl) {
+      if ((att.mimeType || '').includes('pdf') || (att.mimeType || '').startsWith('image/')) {
+        setPreviewFile(att);
+      } else {
+        downloadFileItem(att);
+      }
+    }
+  };
+
+  const downloadFileItem = (att: AcademicAttachment) => {
+    if (att.url) {
+      window.open(normalizeUrl(att.url), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (!att.dataUrl) return;
+    const a = document.createElement('a');
+    a.href = att.dataUrl;
+    a.download = att.name || 'dokumen';
+    a.click();
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <BookMarked className="h-6 w-6 text-primary" /> Skripsi / Tugas Akhir
-          </h1>
-          <p className="text-sm text-muted-foreground">Pengelolaan proposal penelitian, progres Bab 1–5, revisi pembimbing, sempro, dan sidang skripsi.</p>
-        </div>
-        <Button onClick={() => void saveAll()}><Save className="h-4 w-4" /> Simpan Perubahan</Button>
-      </div>
-
-      {msg && <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs">{msg}</div>}
-
-      {/* Progress Bar Total */}
-      <Card>
-        <CardContent className="p-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold">Progres Keseluruhan Skripsi ({overallStatus.replace(/_/g, ' ')})</span>
-            <Badge variant="default">{totalProgress}%</Badge>
-          </div>
-          <div className="h-3 rounded-full bg-muted overflow-hidden">
-            <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${totalProgress}%` }} />
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="inline-flex flex-wrap rounded-lg border p-0.5 bg-muted/40">
-        {([
-          ['info', 'Informasi Penelitian'],
-          ['bab', 'Bab 1 – Bab 5 & Revisi'],
-          ['referensi', 'Referensi Penelitian'],
-          ['sidang', 'Sempro & Sidang Skripsi'],
-        ] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md ${tab === key ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'info' && (
-        <Card>
-          <CardContent className="p-4 space-y-4">
-            <div className="space-y-1.5"><Label>Judul Penelitian</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Judul lengkap skripsi / tugas akhir..." /></div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="space-y-1.5"><Label>Dosen Pembimbing 1</Label><Input value={advisor1} onChange={(e) => setAdvisor1(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Dosen Pembimbing 2</Label><Input value={advisor2} onChange={(e) => setAdvisor2(e.target.value)} /></div>
-              <div className="space-y-1.5">
-                <Label>Status Penyelesaian</Label>
-                <Select value={overallStatus} onChange={(e) => setOverallStatus(e.target.value as ThesisRecordEntity['overallStatus'])}>
-                  <option value="persiapan">Persiapan</option>
-                  <option value="proposal">Penyusunan Proposal</option>
-                  <option value="penelitian">Penelitian / Bab 3-4</option>
-                  <option value="pembahasan">Pembahasan</option>
-                  <option value="sidang">Persiapan Sidang</option>
-                  <option value="revisi_sidang">Revisi Pasca Sidang</option>
-                  <option value="selesai">Selesai / Lulus</option>
-                </Select>
-              </div>
-              <div className="space-y-1.5"><Label>Target Deadline</Label><Input type="date" value={targetDeadline} onChange={(e) => setTargetDeadline(e.target.value)} /></div>
-            </div>
-            <div className="grid sm:grid-cols-3 gap-3">
-              <div className="space-y-1.5"><Label>Metode Penelitian</Label><Input value={researchMethod} onChange={(e) => setResearchMethod(e.target.value)} placeholder="Kualitatif / Kuantitatif / R&D" /></div>
-              <div className="space-y-1.5"><Label>Objek Penelitian</Label><Input value={researchObject} onChange={(e) => setResearchObject(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Lokasi Penelitian</Label><Input value={researchLocation} onChange={(e) => setResearchLocation(e.target.value)} /></div>
-            </div>
-            <div className="grid md:grid-cols-2 gap-3">
-              <div className="space-y-1.5"><Label>Latar Belakang</Label><Textarea value={background} onChange={(e) => setBackground(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Identifikasi Masalah</Label><Textarea value={problemIdentification} onChange={(e) => setProblemIdentification(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Rumusan Masalah</Label><Textarea value={problemFormulation} onChange={(e) => setProblemFormulation(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Batasan Masalah</Label><Textarea value={scopeLimitation} onChange={(e) => setScopeLimitation(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Tujuan Penelitian</Label><Textarea value={researchObjective} onChange={(e) => setResearchObjective(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>Manfaat Penelitian</Label><Textarea value={researchBenefit} onChange={(e) => setResearchBenefit(e.target.value)} /></div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {tab === 'bab' && (
-        <div className="space-y-4">
-          {chapters.map((ch) => (
-            <Card key={ch.chapterNo}>
-              <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
-                <CardTitle className="text-base">{ch.title}</CardTitle>
-                <div className="flex items-center gap-2">
-                  <Badge variant={ch.status === 'disetujui' ? 'success' : ch.status === 'revisi' ? 'destructive' : 'secondary'}>
-                    {ch.status} ({ch.progress}%)
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                <div className="grid sm:grid-cols-3 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Status Bab</Label>
-                    <Select
-                      value={ch.status}
-                      onChange={(e) => updateChapter(ch.chapterNo, { status: e.target.value as ThesisChapterItem['status'] })}
-                    >
-                      <option value="belum">Belum Mulai</option>
-                      <option value="draf">Draf Pengerjaan</option>
-                      <option value="revisi">Revisi Dosen</option>
-                      <option value="disetujui">Disetujui / ACC</option>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Progres (%)</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={ch.progress}
-                      onChange={(e) => updateChapter(ch.chapterNo, { progress: Number(e.target.value) })}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Deadline Pengerjaan</Label>
-                    <Input
-                      type="date"
-                      value={toLocalDateInput(ch.deadline)}
-                      onChange={(e) => updateChapter(ch.chapterNo, { deadline: e.target.value ? new Date(`${e.target.value}T23:59:00`).toISOString() : null })}
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Catatan Dosen Pembimbing</Label>
-                  <Textarea value={ch.advisorNotes} onChange={(e) => updateChapter(ch.chapterNo, { advisorNotes: e.target.value })} />
-                </div>
-
-                {/* Checklist Perbaikan */}
-                <div className="rounded-lg border p-2.5 space-y-2">
-                  <Label className="text-xs flex items-center gap-1"><CheckSquare className="h-3.5 w-3.5" /> Checklist Perbaikan & Revisi</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="Tambah poin revisi..."
-                      value={newRevisionItem[ch.chapterNo] || ''}
-                      onChange={(e) => setNewRevisionItem((p) => ({ ...p, [ch.chapterNo]: e.target.value }))}
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const txt = (newRevisionItem[ch.chapterNo] || '').trim();
-                        if (!txt) return;
-                        updateChapter(ch.chapterNo, {
-                          revisionChecklist: [...(ch.revisionChecklist || []), { id: newId(), text: txt, done: false }],
-                        });
-                        setNewRevisionItem((p) => ({ ...p, [ch.chapterNo]: '' }));
-                      }}
-                    >
-                      Tambah
-                    </Button>
-                  </div>
-                  {(ch.revisionChecklist || []).map((rc) => (
-                    <label key={rc.id} className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={rc.done}
-                          onChange={(e) =>
-                            updateChapter(ch.chapterNo, {
-                              revisionChecklist: ch.revisionChecklist.map((x) => (x.id === rc.id ? { ...x, done: e.target.checked } : x)),
-                            })
-                          }
-                        />
-                        <span className={rc.done ? 'line-through text-muted-foreground' : ''}>{rc.text}</span>
-                      </span>
-                      <button
-                        type="button"
-                        className="text-destructive"
-                        onClick={() => updateChapter(ch.chapterNo, { revisionChecklist: ch.revisionChecklist.filter((x) => x.id !== rc.id) })}
-                      >
-                        Hapus
-                      </button>
-                    </label>
-                  ))}
-                </div>
-
-                {/* Upload File Bab + Riwayat */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 cursor-pointer hover:bg-accent">
-                    <Upload className="h-3.5 w-3.5" /> Upload File Bab
-                    <input
-                      type="file"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!f) return;
-                        const att = await readAttachmentFromFile(f);
-                        updateChapter(ch.chapterNo, {
-                          files: [...(ch.files || []), att],
-                          submissionHistory: [
-                            { id: newId(), submittedAt: new Date().toISOString(), note: 'Unggah file revisi/bab', fileName: f.name },
-                            ...(ch.submissionHistory || []),
-                          ],
-                        });
-                      }}
-                    />
-                  </label>
-                  {(ch.files || []).map((att) => (
-                    <button key={att.id} type="button" onClick={() => downloadAttachment(att)} className="inline-flex items-center gap-1 text-primary border rounded px-2 py-1 hover:underline">
-                      <Download className="h-3 w-3" /> {att.name}
-                    </button>
-                  ))}
-                </div>
-                {(ch.submissionHistory || []).length > 0 && (
-                  <p className="text-[11px] text-muted-foreground">
-                    Riwayat pengumpulan terakhir: {formatDate(ch.submissionHistory[0].submittedAt)} ({ch.submissionHistory[0].fileName})
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {tab === 'referensi' && (
-        <Card>
-          <CardHeader><CardTitle className="text-base">Penyimpanan Referensi Penelitian</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
-              <Input className="lg:col-span-2" placeholder="Judul Jurnal / Buku" value={refTitle} onChange={(e) => setRefTitle(e.target.value)} />
-              <Input placeholder="Penulis" value={refAuthor} onChange={(e) => setRefAuthor(e.target.value)} />
-              <Input placeholder="Tahun" value={refYear} onChange={(e) => setRefYear(e.target.value)} />
-              <div className="flex gap-2">
-                <Input placeholder="URL / DOI" value={refUrl} onChange={(e) => setRefUrl(e.target.value)} />
-                <Button
-                  type="button"
-                  onClick={() => {
-                    if (!refTitle.trim()) return;
-                    setReferences((p) => [...p, { id: newId(), title: refTitle.trim(), author: refAuthor.trim(), year: refYear.trim(), url: refUrl.trim(), notes: '' }]);
-                    setRefTitle(''); setRefAuthor(''); setRefYear(''); setRefUrl('');
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-            <div className="space-y-2">
-              {references.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Belum ada referensi tersimpan.</p>
-              ) : (
-                references.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
-                    <div>
-                      <p className="font-semibold">{r.title}</p>
-                      <p className="text-muted-foreground">{r.author || '-'} ({r.year || '-'}) {r.url ? `• ${r.url}` : ''}</p>
-                    </div>
-                    <button type="button" className="text-destructive" onClick={() => setReferences((p) => p.filter((x) => x.id !== r.id))}>Hapus</button>
-                  </div>
-                ))
+        <div className="min-w-0">
+          {activeFolder ? (
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveFolderId(null);
+                  setSearch('');
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke Semua Folder
+              </button>
+              <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 min-w-0">
+                <FolderOpen
+                  className="h-6 w-6 shrink-0"
+                  style={{ color: activeFolder.researchLocation || '#6366f1' }}
+                />
+                <span className="swipe-x">{activeFolder.title}</span>
+              </h1>
+              {activeFolder.background && (
+                <p className="text-sm text-muted-foreground break-words">{activeFolder.background}</p>
               )}
             </div>
-          </CardContent>
-        </Card>
+          ) : (
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+                <Folder className="h-6 w-6 text-primary shrink-0" /> Folder / Dokumen
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Buat folder dokumen kampus & skripsi, lalu tambahkan file melalui upload langsung atau link Google Drive.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2 shrink-0">
+          {activeFolder ? (
+            <>
+              <label className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground cursor-pointer hover:bg-primary/90 transition-colors">
+                <Upload className="h-3.5 w-3.5" /> Upload File
+                <input type="file" multiple className="hidden" onChange={(e) => void handleUploadFiles(e)} />
+              </label>
+              <Button variant="outline" size="sm" onClick={() => setLinkModal(true)}>
+                <Link2 className="h-3.5 w-3.5" /> Link Drive / URL
+              </Button>
+            </>
+          ) : (
+            <Button onClick={openNewFolder}>
+              <FolderPlus className="h-4 w-4" /> Tambah Folder
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Search */}
+      <div className="relative">
+        <Search className="h-4 w-4 absolute left-3 top-2.5 text-muted-foreground" />
+        <Input
+          className="pl-9"
+          placeholder={activeFolder ? 'Cari file di folder ini...' : 'Cari nama folder atau nama file...'}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {feedback && (
+        <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs">{feedback}</div>
       )}
 
-      {tab === 'sidang' && (
-        <div className="grid lg:grid-cols-2 gap-5">
-          {([
-            ['Seminar Proposal (Sempro)', seminarProposal, setSeminarProposal],
-            ['Sidang Skripsi / Tugas Akhir', defense, setDefense],
-          ] as const).map(([label, sess, setSess]) => (
-            <Card key={label}>
-              <CardHeader><CardTitle className="text-base">{label}</CardTitle></CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Jadwal Pelaksanaan</Label>
-                    <Input
-                      type="datetime-local"
-                      value={toLocalDateTimeInput(sess.scheduledAt)}
-                      onChange={(e) => setSess({ ...sess, scheduledAt: e.target.value ? new Date(e.target.value).toISOString() : null })}
-                    />
+      {/* TAMPILAN DAFTAR FOLDER vs ISI FOLDER */}
+      {!activeFolder ? (
+        filteredFolders.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center space-y-3">
+              <Folder className="h-10 w-10 text-muted-foreground mx-auto opacity-60" />
+              <p className="text-sm text-muted-foreground">
+                Belum ada folder dokumen. Buat folder pertama Anda (mis. Skripsi, Proposal, Berkas Kampus).
+              </p>
+              <Button onClick={openNewFolder}>
+                <FolderPlus className="h-4 w-4" /> Buat Folder Baru
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredFolders.map((folder) => {
+              const files = getFolderFiles(folder);
+              const linkCount = files.filter((x) => Boolean(x.url)).length;
+              const uploadCount = files.length - linkCount;
+              const color = folder.researchLocation || '#6366f1';
+
+              return (
+                <Card key={folder.id} className="hover:border-primary/40 transition-colors">
+                  <CardContent className="p-4 space-y-3 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div
+                        className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                        onClick={() => {
+                          setActiveFolderId(folder.id);
+                          setSearch('');
+                        }}
+                      >
+                        <div
+                          className="h-11 w-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
+                          style={{ backgroundColor: color }}
+                        >
+                          <Folder className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-sm swipe-x text-foreground">{folder.title}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {files.length} file {linkCount > 0 ? `(${linkCount} Drive)` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <Button size="icon" variant="ghost" title="Edit Folder" onClick={() => openEditFolder(folder)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title="Hapus Folder"
+                          onClick={() => {
+                            if (activeFolderId === folder.id) setActiveFolderId(null);
+                            void remove('thesisRecords', folder.id);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    {folder.background && (
+                      <p
+                        className="text-xs text-muted-foreground swipe-x cursor-pointer"
+                        onClick={() => {
+                          setActiveFolderId(folder.id);
+                          setSearch('');
+                        }}
+                      >
+                        {folder.background}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between pt-2 border-t text-xs">
+                      <div className="flex gap-1.5">
+                        {uploadCount > 0 && <Badge variant="secondary">{uploadCount} Upload</Badge>}
+                        {linkCount > 0 && <Badge variant="outline">{linkCount} Link Drive</Badge>}
+                        {files.length === 0 && <span className="text-muted-foreground">Folder kosong</span>}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-primary"
+                        onClick={() => {
+                          setActiveFolderId(folder.id);
+                          setSearch('');
+                        }}
+                      >
+                        Buka Folder →
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )
+      ) : activeFiles.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center space-y-3">
+            <FileText className="h-10 w-10 text-muted-foreground mx-auto opacity-60" />
+            <p className="text-sm text-muted-foreground">
+              Folder ini masih kosong. Tambahkan file dengan mengunggah dokumen atau menempelkan link Google Drive.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <label className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground cursor-pointer hover:bg-primary/90">
+                <Upload className="h-3.5 w-3.5" /> Upload File
+                <input type="file" multiple className="hidden" onChange={(e) => void handleUploadFiles(e)} />
+              </label>
+              <Button variant="outline" size="sm" onClick={() => setLinkModal(true)}>
+                <Link2 className="h-3.5 w-3.5" /> Tambah Link Drive
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-2.5">
+          {activeFiles.map((att) => {
+            const isLink = Boolean(att.url);
+            const isImg = (att.mimeType || '').startsWith('image/');
+            return (
+              <Card key={att.id} className="hover:border-primary/40 transition-colors">
+                <CardContent className="p-3.5 flex items-center justify-between gap-3 min-w-0">
+                  <div
+                    className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                    onClick={() => openFileItem(att)}
+                  >
+                    <div
+                      className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        isLink
+                          ? 'bg-sky-500/15 text-sky-500'
+                          : isImg
+                            ? 'bg-emerald-500/15 text-emerald-500'
+                            : 'bg-primary/15 text-primary'
+                      }`}
+                    >
+                      {isLink ? (
+                        <Cloud className="h-4 w-4" />
+                      ) : isImg ? (
+                        <ImageIcon className="h-4 w-4" />
+                      ) : (
+                        <FileText className="h-4 w-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm swipe-x text-primary hover:underline">{att.name}</p>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
+                        <Badge variant="outline" className="text-[10px]">
+                          {isLink ? 'Link Drive / URL' : 'File Upload'}
+                        </Badge>
+                        {att.fileSize ? <span>{formatFileSize(att.fileSize)}</span> : null}
+                        <span>{formatDate(att.uploadedAt)}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Status</Label>
-                    <Select value={sess.status} onChange={(e) => setSess({ ...sess, status: e.target.value as ThesisSessionInfo['status'] })}>
-                      <option value="belum">Belum Daftar</option>
-                      <option value="terjadwal">Terjadwal</option>
-                      <option value="revisi">Lulus dengan Revisi</option>
-                      <option value="lulus">Lulus</option>
-                    </Select>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button size="sm" variant="outline" onClick={() => openFileItem(att)}>
+                      {isLink ? <ExternalLink className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
+                      <span className="hidden sm:inline">{isLink ? 'Buka' : 'Lihat'}</span>
+                    </Button>
+                    <Button size="icon" variant="ghost" title="Hapus file" onClick={() => void removeFileFromFolder(att.id)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
                   </div>
-                </div>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div className="space-y-1"><Label className="text-xs">Ruangan</Label><Input value={sess.room} onChange={(e) => setSess({ ...sess, room: e.target.value })} /></div>
-                  <div className="space-y-1"><Label className="text-xs">Data Dosen Penguji</Label><Input value={sess.examiners} onChange={(e) => setSess({ ...sess, examiners: e.target.value })} /></div>
-                </div>
-                <div className="space-y-1"><Label className="text-xs">Persyaratan & Berkas</Label><Textarea value={sess.requirements} onChange={(e) => setSess({ ...sess, requirements: e.target.value })} /></div>
-                <div className="space-y-1"><Label className="text-xs">Catatan Hasil Sidang / Seminar</Label><Textarea value={sess.resultNotes} onChange={(e) => setSess({ ...sess, resultNotes: e.target.value })} /></div>
-                <div className="space-y-1"><Label className="text-xs">Daftar Revisi Setelah Sidang</Label><Textarea value={sess.revisions} onChange={(e) => setSess({ ...sess, revisions: e.target.value })} /></div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
+
+      {/* Modal Tambah/Edit Folder */}
+      <Modal
+        open={folderModal}
+        onClose={() => setFolderModal(false)}
+        title={editingFolder ? 'Edit Folder' : 'Buat Folder Baru'}
+      >
+        <form onSubmit={handleSaveFolder} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>Nama Folder</Label>
+            <Input
+              required
+              value={folderName}
+              onChange={(e) => setFolderName(e.target.value)}
+              placeholder="mis. Skripsi / Proposal / Tugas Akhir / Berkas Kampus"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Deskripsi (opsional)</Label>
+            <Textarea
+              value={folderDesc}
+              onChange={(e) => setFolderDesc(e.target.value)}
+              placeholder="Catatan isi folder..."
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Warna Folder</Label>
+            <div className="flex flex-wrap gap-2">
+              {FOLDER_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setFolderColor(c)}
+                  className={`h-8 w-8 rounded-full border-2 transition-transform ${
+                    folderColor === c ? 'border-foreground scale-110' : 'border-transparent'
+                  }`}
+                  style={{ backgroundColor: c }}
+                  aria-label={`Warna ${c}`}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setFolderModal(false)}>
+              Batal
+            </Button>
+            <Button type="submit">{editingFolder ? 'Simpan Folder' : 'Buat Folder'}</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Tambah Link Drive */}
+      <Modal open={linkModal} onClose={() => setLinkModal(false)} title="Tambah File via Link Drive / URL">
+        <form onSubmit={handleSaveLink} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>Nama Dokumen / File</Label>
+            <Input
+              required
+              value={linkTitle}
+              onChange={(e) => setLinkTitle(e.target.value)}
+              placeholder="mis. Draft Skripsi Bab 1-3 (PDF)"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Link Google Drive / URL</Label>
+            <Input
+              required
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              placeholder="https://drive.google.com/file/d/..."
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setLinkModal(false)}>
+              Batal
+            </Button>
+            <Button type="submit">Simpan Link</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Pratinjau File Upload (PDF / Gambar) */}
+      <Modal
+        open={Boolean(previewFile)}
+        onClose={() => setPreviewFile(null)}
+        title={previewFile?.name || 'Pratinjau Dokumen'}
+        maxWidthClass="max-w-3xl"
+      >
+        {previewFile?.dataUrl && (
+          <div className="space-y-3">
+            {(previewFile.mimeType || '').startsWith('image/') ? (
+              <img
+                src={previewFile.dataUrl}
+                alt={previewFile.name}
+                className="w-full rounded-xl object-contain max-h-[65vh]"
+              />
+            ) : (
+              <iframe
+                src={previewFile.dataUrl}
+                title={previewFile.name}
+                className="w-full h-[65vh] rounded-xl border bg-white"
+              />
+            )}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setPreviewFile(null)}>
+                Tutup
+              </Button>
+              <Button type="button" onClick={() => downloadFileItem(previewFile)}>
+                <Download className="h-4 w-4" /> Unduh File
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
