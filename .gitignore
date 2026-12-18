@@ -12,3 +12,7 @@ apps/api/backups
 data
 backups
 coverage
+local.properties
+apps/web/android/.gradle
+apps/web/android/app/build
+apps/web/android/build

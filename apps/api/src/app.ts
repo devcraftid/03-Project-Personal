@@ -16,10 +16,14 @@ import { syncRouter } from './routes/sync.routes.js';
 export function createApp() {
   const app = express();
 
+  const configuredOrigins = env.corsOrigin.split(',').map((s) => s.trim()).filter(Boolean);
+  const mobileOrigins = ['http://localhost', 'https://localhost', 'capacitor://localhost'];
+  const allowedOrigins = [...new Set([...configuredOrigins, ...mobileOrigins])];
+
   app.use(helmet());
   app.use(
     cors({
-      origin: env.corsOrigin.split(',').map((s) => s.trim()),
+      origin: allowedOrigins,
       credentials: true,
     }),
   );

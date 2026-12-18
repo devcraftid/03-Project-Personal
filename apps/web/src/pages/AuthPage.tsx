@@ -1,10 +1,10 @@
-import { ArrowRight, Code2, Eye, EyeOff, Loader2, Lock, Terminal } from 'lucide-react';
+import { ArrowRight, Code2, Eye, EyeOff, Loader2, Lock, Server, Terminal } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
-import { ApiError } from '@/lib/api';
+import { ApiError, getApiBaseUrl, setApiBaseUrl } from '@/lib/api';
 
 const CODE_LINES = [
   'function developer() {',
@@ -19,6 +19,8 @@ export function AuthPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [serverUrl, setServerUrl] = useState(() => getApiBaseUrl());
   const [error, setError] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -57,6 +59,9 @@ export function AuthPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (showServerConfig && serverUrl.trim()) {
+      setApiBaseUrl(serverUrl);
+    }
     setSubmitting(true);
     try {
       await login(email, password);
@@ -225,6 +230,32 @@ export function AuthPage() {
                   )}
                 </span>
               </Button>
+
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowServerConfig((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors"
+                >
+                  <Server className="h-3 w-3" />
+                  {showServerConfig ? 'Sembunyikan Pengaturan Server' : 'Atur Server API'}
+                </button>
+                {showServerConfig && (
+                  <div className="mt-2.5 text-left space-y-1.5">
+                    <Label htmlFor="server-url" className="text-[11px] text-zinc-400">
+                      URL Backend API (untuk APK Mobile)
+                    </Label>
+                    <Input
+                      id="server-url"
+                      type="url"
+                      placeholder="https://api-anda.com/api atau http://192.168.1.10:4000/api"
+                      value={serverUrl}
+                      onChange={(e) => setServerUrl(e.target.value)}
+                      className="bg-zinc-950/80 border-zinc-800 text-zinc-100 text-xs"
+                    />
+                  </div>
+                )}
+              </div>
             </form>
           </CardContent>
         </Card>

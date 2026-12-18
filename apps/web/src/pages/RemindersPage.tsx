@@ -68,7 +68,13 @@ export function RemindersPage() {
       playSound: soundOn,
     });
     if (result.shown) {
-      setNotifFeedback(`Notifikasi terkirim (${result.method === 'sw' ? 'Service Worker PWA' : 'Browser'})`);
+      const via =
+        result.method === 'native'
+          ? 'Notifikasi Native Android'
+          : result.method === 'sw'
+            ? 'Service Worker PWA'
+            : 'Browser';
+      setNotifFeedback(`Notifikasi terkirim (${via})`);
     } else {
       setNotifFeedback('Suara & getar dijalankan. Untuk pop-up sistem HP, izinkan notifikasi dan install PWA ke Layar Utama.');
     }

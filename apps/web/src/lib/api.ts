@@ -6,7 +6,28 @@ import type {
   UserProfile,
 } from '@mylife/shared';
 
-const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+const DEFAULT_API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+const API_URL_OVERRIDE_KEY = 'mylife_api_url_override';
+
+export function getApiBaseUrl(): string {
+  if (typeof localStorage !== 'undefined') {
+    const saved = localStorage.getItem(API_URL_OVERRIDE_KEY);
+    if (saved && saved.trim()) {
+      return saved.trim().replace(/\/$/, '');
+    }
+  }
+  return DEFAULT_API_BASE;
+}
+
+export function setApiBaseUrl(url: string) {
+  if (typeof localStorage === 'undefined') return;
+  const trimmed = url.trim().replace(/\/$/, '');
+  if (!trimmed) {
+    localStorage.removeItem(API_URL_OVERRIDE_KEY);
+  } else {
+    localStorage.setItem(API_URL_OVERRIDE_KEY, trimmed);
+  }
+}
 
 const ACCESS_KEY = 'mylife_access_token';
 const REFRESH_KEY = 'mylife_refresh_token';
@@ -62,7 +83,7 @@ async function refreshAccessToken(): Promise<string | null> {
     const { refreshToken } = getStoredTokens();
     if (!refreshToken) return null;
     try {
-      const res = await fetch(`${API_BASE}/auth/refresh`, {
+      const res = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
@@ -97,7 +118,7 @@ export async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${accessToken}`);
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
     headers,
   });

@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
+
 const SOUND_PREF_KEY = 'mylife_notification_sound';
 
 let audioCtx: AudioContext | null = null;
@@ -94,12 +97,22 @@ export function vibrateDevice(pattern: number | number[] = [220, 100, 220]) {
 }
 
 export async function requestMobileNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
-  if (typeof Notification === 'undefined') return 'unsupported';
   // Unlock Web Audio right inside the user tap gesture
   const ctx = getAudioContext();
   if (ctx && ctx.state === 'suspended') {
     void ctx.resume().catch(() => {});
   }
+
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const perm = await LocalNotifications.requestPermissions();
+      return perm.display === 'granted' ? 'granted' : 'denied';
+    } catch {
+      return 'denied';
+    }
+  }
+
+  if (typeof Notification === 'undefined') return 'unsupported';
   return Notification.requestPermission();
 }
 
@@ -109,11 +122,39 @@ export async function showMobileNotification(params: {
   tag?: string;
   url?: string;
   playSound?: boolean;
-}): Promise<{ shown: boolean; method: 'sw' | 'window' | 'none' }> {
+}): Promise<{ shown: boolean; method: 'native' | 'sw' | 'window' | 'none' }> {
   if (params.playSound !== false) {
     await playNotificationSound();
   }
   vibrateDevice();
+
+  // Native Android / iOS Capacitor Local Notification
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const status = await LocalNotifications.checkPermissions();
+      if (status.display !== 'granted') {
+        const req = await LocalNotifications.requestPermissions();
+        if (req.display !== 'granted') {
+          return { shown: false, method: 'none' };
+        }
+      }
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: Math.floor(Date.now() % 2147483000),
+            title: params.title,
+            body: params.body,
+            schedule: { at: new Date(Date.now() + 200) },
+            smallIcon: 'ic_launcher',
+            extra: { url: params.url || '/reminders' },
+          },
+        ],
+      });
+      return { shown: true, method: 'native' };
+    } catch {
+      return { shown: false, method: 'none' };
+    }
+  }
 
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
     return { shown: false, method: 'none' };
