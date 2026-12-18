@@ -8,13 +8,14 @@ import type {
 } from '@mylife/shared';
 
 const ENV_API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
+const PROD_API_BASE = 'https://03-project-personal.vercel.app/api';
 
 export function getApiBaseUrl(): string {
   if (Capacitor.isNativePlatform()) {
     if (ENV_API_BASE && !ENV_API_BASE.startsWith('/') && !ENV_API_BASE.includes('localhost')) {
       return ENV_API_BASE;
     }
-    return '';
+    return PROD_API_BASE;
   }
   if (ENV_API_BASE && !ENV_API_BASE.includes('localhost')) {
     return ENV_API_BASE;

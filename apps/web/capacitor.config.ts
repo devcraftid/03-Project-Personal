@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'MyLife',
   webDir: 'dist',
   server: {
-    androidScheme: 'http',
+    androidScheme: 'https',
     cleartext: true,
   },
   plugins: {
