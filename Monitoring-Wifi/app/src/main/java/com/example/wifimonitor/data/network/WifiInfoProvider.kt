@@ -40,7 +40,7 @@ class WifiInfoProvider(private val context: Context) {
 
         return WifiNetworkInfo(
             ssid = ssid,
-            gatewayIp = gatewayIp.ifBlank { "192.168.0.1" },
+            gatewayIp = gatewayIp.ifBlank { "192.168.1.1" },
             phoneIp = phoneIp.ifBlank { "-" },
             linkSpeedMbps = connectionInfo?.linkSpeed ?: 0,
             rssi = connectionInfo?.rssi ?: 0,

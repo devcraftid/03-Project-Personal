@@ -16,12 +16,12 @@ class DevicePreferences(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadConfig(): RouterConfig {
-        val modeName = prefs.getString(KEY_MODE, ConnectionMode.TPLINK_ROUTER.name)
+        val modeName = prefs.getString(KEY_MODE, ConnectionMode.LAN_SCAN.name)
         val mode = runCatching { ConnectionMode.valueOf(modeName ?: "") }
-            .getOrDefault(ConnectionMode.TPLINK_ROUTER)
+            .getOrDefault(ConnectionMode.LAN_SCAN)
 
         return RouterConfig(
-            routerIp = prefs.getString(KEY_ROUTER_IP, "192.168.0.1") ?: "192.168.0.1",
+            routerIp = prefs.getString(KEY_ROUTER_IP, "192.168.1.1") ?: "192.168.1.1",
             username = prefs.getString(KEY_USERNAME, "admin") ?: "admin",
             password = prefs.getString(KEY_PASSWORD, "") ?: "",
             mode = mode,

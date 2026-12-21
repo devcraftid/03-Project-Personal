@@ -5,11 +5,10 @@ Aplikasi Android Native (Kotlin + Jetpack Compose + Material 3) untuk memantau s
 ## Fitur Utama
 
 - **Dashboard Realtime**: Menampilkan status koneksi live, SSID WiFi aktif, countdown auto-refresh, jumlah perangkat **Aktif / Dikenal / Asing**, dan tombol refresh manual.
-- **3 Mode Sumber Data**:
-  1. **Router TP-Link**: Mengambil daftar klien langsung dari halaman admin router TP-Link (mendukung firmware klasik `TL-WR` series via DHCP/Wireless list serta probe `/cgi?5` RPC untuk beberapa model Archer).
-  2. **Scan WiFi Lokal**: Pemindaian subnet `/24` langsung dari HP tanpa login router (cocok untuk semua seri Archer, TL-WR, dan Deco).
-  3. **Mode Demo**: Simulasi realtime agar Anda bisa mencoba tampilan, filter, notifikasi, dan riwayat sebelum menghubungkan router.
-- **Tab Web Router (Built-in WebView)**: Jika router TP-Link Anda (Archer AX / Deco / firmware v6+) memakai login terenkripsi modern yang tidak mengizinkan pembacaan API langsung, halaman admin `http://192.168.0.1` tetap bisa dibuka langsung di dalam aplikasi.
+- **2 Mode Sumber Data Realtime (Tanpa Mode Demo)**:
+  1. **Scan WiFi Lokal (Default)**: Pemindaian subnet `/24` langsung dari HP tanpa login router (cocok untuk semua seri Archer, TL-WR, dan Deco).
+  2. **Router TP-Link**: Mengambil daftar klien langsung dari halaman admin router TP-Link (mendukung firmware klasik `TL-WR` series via DHCP/Wireless list serta probe `/cgi?5` RPC untuk beberapa model Archer).
+- **Tab Web Router (Built-in WebView)**: Jika router TP-Link Anda (Archer AX / Deco / firmware v6+) memakai login terenkripsi modern yang tidak mengizinkan pembacaan API langsung, halaman admin `http://192.168.1.1` tetap bisa dibuka langsung di dalam aplikasi.
 - **Alias & Tagging Perangkat**: Ketuk perangkat untuk memberi nama alias (mis. `HP Adik`, `Laptop Kerja`) dan tandai sebagai **Dikenal** atau **Asing**. Tersimpan lokal di HP.
 - **Notifikasi Perangkat Baru**: Peringatan otomatis (Android notification) setiap kali ada perangkat baru terhubung ke WiFi.
 - **Riwayat Koneksi**: Log perangkat yang masuk & keluar WiFi beserta waktu dan alamat IP.
@@ -28,8 +27,7 @@ app/src/main/java/com/example/wifimonitor/
 │       ├── TpLinkRouterClient.kt       # Integrasi halaman admin TP-Link (Legacy & CGI)
 │       ├── LanScanner.kt               # Scanner WiFi lokal (/24) paralel
 │       ├── WifiInfoProvider.kt         # Pembaca SSID, gateway IP, dan info WiFi aktif
-│       ├── MacVendorLookup.kt          # Lookup OUI vendor & inferensi tipe perangkat
-│       └── DemoDataSource.kt           # Data simulasi realtime
+│       └── MacVendorLookup.kt          # Lookup OUI vendor & inferensi tipe perangkat
 ├── notifications/
 │   └── DeviceAlertNotifier.kt          # Notifikasi lokal perangkat baru
 └── ui/
@@ -45,7 +43,7 @@ app/src/main/java/com/example/wifimonitor/
 ## Download APK
 
 File APK siap install tersedia di:
-- [`releases/TP-Link-WiFi-Monitor-v1.0.0.apk`](releases/TP-Link-WiFi-Monitor-v1.0.0.apk) (Debug APK, v1.0.0, ~16.6 MB, Android 7.0+ / minSdk 24)
+- [`releases/TP-Link-WiFi-Monitor-v1.1.0.apk`](releases/TP-Link-WiFi-Monitor-v1.1.0.apk) (Debug APK, v1.1.0, ~16.6 MB, Android 7.0+ / minSdk 24)
 
 ## Cara Menjalankan (Android Studio)
 
@@ -59,6 +57,6 @@ File APK siap install tersedia di:
 
 ## Catatan Keamanan & Kompatibilitas
 
-- `network_security_config.xml` mengizinkan HTTP lokal (`cleartextTrafficPermitted="true"`) agar aplikasi dapat mengakses halaman admin lokal router seperti `http://192.168.0.1`.
+- `network_security_config.xml` mengizinkan HTTP lokal (`cleartextTrafficPermitted="true"`) agar aplikasi dapat mengakses halaman admin lokal router seperti `http://192.168.1.1`.
 - Username & password router hanya disimpan secara lokal di perangkat Anda (`SharedPreferences`).
 - Pada Android 10+, akses baca `/proc/net/arp` dibatasi oleh sistem operasi; karena itu untuk mode **Scan WiFi Lokal**, MAC address mungkin tidak selalu tampil di HP non-root. Untuk daftar MAC paling akurat, gunakan mode **Router TP-Link** atau tab **Web Router**.

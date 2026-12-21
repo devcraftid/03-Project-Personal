@@ -42,7 +42,7 @@ class TpLinkRouterClient {
             .removePrefix("http://")
             .removePrefix("https://")
             .substringBefore("/")
-            .ifBlank { gatewayIpFallback.orEmpty().ifBlank { "192.168.0.1" } }
+            .ifBlank { gatewayIpFallback.orEmpty().ifBlank { "192.168.1.1" } }
 
         val authHeader = buildBasicAuthHeader(config.username, config.password)
         val authCookie = "Authorization=" + java.net.URLEncoder.encode(authHeader, "UTF-8")
@@ -180,7 +180,7 @@ class TpLinkRouterClient {
         val match = listRegex.find(html) ?: return emptyList()
         val arrayContent = match.groupValues[1]
 
-        // Format klasik TP-Link: "hostname", "AA-BB-CC-DD-EE-FF", "192.168.0.100", "01:59:12",
+        // Format klasik TP-Link: "hostname", "AA-BB-CC-DD-EE-FF", "192.168.1.100", "01:59:12",
         val quotedRegex = Regex(""""([^"]*)"""")
         val tokens = quotedRegex.findAll(arrayContent).map { it.groupValues[1].trim() }.toList()
 

@@ -13,7 +13,6 @@ import com.example.wifimonitor.data.model.EventType
 import com.example.wifimonitor.data.model.RouterConfig
 import com.example.wifimonitor.data.model.ScanOutcome
 import com.example.wifimonitor.data.model.WifiNetworkInfo
-import com.example.wifimonitor.data.network.DemoDataSource
 import com.example.wifimonitor.data.network.LanScanner
 import com.example.wifimonitor.data.network.TpLinkRouterClient
 import com.example.wifimonitor.data.network.WifiInfoProvider
@@ -75,7 +74,6 @@ class WifiMonitorViewModel(application: Application) : AndroidViewModel(applicat
     private val wifiInfoProvider = WifiInfoProvider(application)
     private val tpLinkClient = TpLinkRouterClient()
     private val lanScanner = LanScanner()
-    private val demoDataSource = DemoDataSource()
     private val notifier = DeviceAlertNotifier(application)
 
     private var pollingJob: Job? = null
@@ -198,11 +196,6 @@ class WifiMonitorViewModel(application: Application) : AndroidViewModel(applicat
 
             ConnectionMode.LAN_SCAN ->
                 lanScanner.scanLocalNetwork(wifiInfo)
-
-            ConnectionMode.DEMO -> {
-                delay(350L)
-                demoDataSource.nextSnapshot()
-            }
         }
 
         when (outcome) {

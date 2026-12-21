@@ -151,7 +151,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = routerIp,
                         onValueChange = { routerIp = it },
-                        label = { Text("Alamat IP Router (mis. 192.168.0.1)") },
+                        label = { Text("Alamat IP Router (mis. 192.168.1.1)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = textFieldColors()
@@ -311,7 +311,7 @@ fun SettingsScreen(
                     onClick = {
                         onSaveConfig(
                             config.copy(
-                                routerIp = routerIp.trim().ifBlank { "192.168.0.1" },
+                                routerIp = routerIp.trim().ifBlank { "192.168.1.1" },
                                 username = username.trim().ifBlank { "admin" },
                                 password = password,
                                 mode = mode,

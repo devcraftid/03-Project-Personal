@@ -1,17 +1,13 @@
 package com.example.wifimonitor.data.model
 
 enum class ConnectionMode(val label: String, val description: String) {
+    LAN_SCAN(
+        label = "Scan WiFi Lokal",
+        description = "Pindai semua perangkat aktif secara realtime di jaringan WiFi yang sama tanpa login router"
+    ),
     TPLINK_ROUTER(
         label = "Router TP-Link",
         description = "Ambil daftar perangkat langsung dari halaman admin TP-Link (DHCP & Wireless)"
-    ),
-    LAN_SCAN(
-        label = "Scan WiFi Lokal",
-        description = "Pindai semua perangkat aktif di jaringan WiFi yang sama tanpa login router"
-    ),
-    DEMO(
-        label = "Mode Demo",
-        description = "Simulasi realtime untuk melihat tampilan aplikasi sebelum dihubungkan ke router"
     )
 }
 
@@ -79,10 +75,10 @@ data class DeviceEvent(
 )
 
 data class RouterConfig(
-    val routerIp: String = "192.168.0.1",
+    val routerIp: String = "192.168.1.1",
     val username: String = "admin",
     val password: String = "",
-    val mode: ConnectionMode = ConnectionMode.TPLINK_ROUTER,
+    val mode: ConnectionMode = ConnectionMode.LAN_SCAN,
     val refreshIntervalSeconds: Int = 5,
     val autoRefreshEnabled: Boolean = true,
     val notifyOnNewDevice: Boolean = true

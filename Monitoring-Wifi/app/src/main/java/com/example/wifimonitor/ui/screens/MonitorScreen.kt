@@ -136,8 +136,7 @@ fun MonitorScreen(
                         suggestLanScan = state.suggestLanScan,
                         suggestWebView = state.suggestWebView,
                         onUseLanScan = { onSwitchMode(ConnectionMode.LAN_SCAN) },
-                        onOpenWebRouter = onOpenWebRouter,
-                        onUseDemo = { onSwitchMode(ConnectionMode.DEMO) }
+                        onOpenWebRouter = onOpenWebRouter
                     )
                 }
             }
@@ -157,7 +156,7 @@ fun MonitorScreen(
                 item {
                     EmptyDeviceState(
                         isFiltered = state.searchQuery.isNotBlank() || state.filter != DeviceFilter.ALL,
-                        onTryDemo = { onSwitchMode(ConnectionMode.DEMO) }
+                        onRefresh = onRefresh
                     )
                 }
             } else {
@@ -403,8 +402,7 @@ private fun DiagnosticCard(
     suggestLanScan: Boolean,
     suggestWebView: Boolean,
     onUseLanScan: () -> Unit,
-    onOpenWebRouter: () -> Unit,
-    onUseDemo: () -> Unit
+    onOpenWebRouter: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -469,9 +467,6 @@ private fun DiagnosticCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Web Router", color = AccentEmerald, fontSize = 12.sp)
                     }
-                }
-                TextButton(onClick = onUseDemo) {
-                    Text("Lihat Mode Demo", color = TextSecondary, fontSize = 12.sp)
                 }
             }
         }
@@ -702,7 +697,7 @@ private fun DeviceCard(
 @Composable
 private fun EmptyDeviceState(
     isFiltered: Boolean,
-    onTryDemo: () -> Unit
+    onRefresh: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -740,15 +735,15 @@ private fun EmptyDeviceState(
                 text = if (isFiltered) {
                     "Coba ubah filter atau kata kunci pencarian."
                 } else {
-                    "Periksa koneksi WiFi atau coba Mode Demo untuk melihat tampilan."
+                    "Pastikan HP terhubung ke WiFi router, lalu tekan Scan Ulang."
                 },
                 color = TextSecondary,
                 fontSize = 12.sp
             )
             if (!isFiltered) {
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(onClick = onTryDemo) {
-                    Text("Coba Mode Demo", color = AccentCyan)
+                OutlinedButton(onClick = onRefresh) {
+                    Text("Scan Ulang", color = AccentCyan)
                 }
             }
         }
