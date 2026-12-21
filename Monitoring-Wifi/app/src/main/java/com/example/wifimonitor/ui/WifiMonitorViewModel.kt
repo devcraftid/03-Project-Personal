@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wifimonitor.data.local.DevicePreferences
 import com.example.wifimonitor.data.model.BlockOutcome
+import com.example.wifimonitor.data.model.BlockedDeviceEntry
 import com.example.wifimonitor.data.model.ConnectedDevice
 import com.example.wifimonitor.data.model.ConnectionMode
 import com.example.wifimonitor.data.model.DeviceEvent
@@ -32,6 +33,7 @@ data class MonitorUiState(
     val config: RouterConfig = RouterConfig(),
     val wifiInfo: WifiNetworkInfo = WifiNetworkInfo(),
     val devices: List<ConnectedDevice> = emptyList(),
+    val blockedDevices: List<BlockedDeviceEntry> = emptyList(),
     val events: List<DeviceEvent> = emptyList(),
     val filter: DeviceFilter = DeviceFilter.ALL,
     val searchQuery: String = "",
@@ -46,7 +48,8 @@ data class MonitorUiState(
 ) {
     val totalActive: Int get() = devices.count { it.isOnline }
     val knownCount: Int get() = devices.count { it.isKnown }
-    val unknownCount: Int get() = devices.count { !it.isKnown && !it.isRouter && !it.isCurrentPhone }
+    val unknownCount: Int get() = devices.count { !it.isKnown && !it.isRouter && !it.isCurrentPhone && !it.isBlocked }
+    val blockedCount: Int get() = blockedDevices.size
 
     val filteredDevices: List<ConnectedDevice>
         get() {
@@ -54,9 +57,10 @@ data class MonitorUiState(
             return devices.filter { device ->
                 val matchesFilter = when (filter) {
                     DeviceFilter.ALL -> true
-                    DeviceFilter.UNKNOWN -> !device.isKnown && !device.isRouter && !device.isCurrentPhone
+                    DeviceFilter.UNKNOWN -> !device.isKnown && !device.isRouter && !device.isCurrentPhone && !device.isBlocked
                     DeviceFilter.KNOWN -> device.isKnown || device.isRouter || device.isCurrentPhone
                     DeviceFilter.ONLINE -> device.isOnline
+                    DeviceFilter.BLOCKED -> device.isBlocked
                 }
                 val matchesQuery = query.isEmpty() ||
                     device.displayName.lowercase().contains(query) ||
@@ -85,6 +89,7 @@ class WifiMonitorViewModel(application: Application) : AndroidViewModel(applicat
         MonitorUiState(
             config = prefs.loadConfig(),
             wifiInfo = wifiInfoProvider.getCurrentWifiInfo(),
+            blockedDevices = prefs.loadBlockedEntries(),
             events = prefs.loadEvents()
         )
     )
@@ -190,7 +195,18 @@ class WifiMonitorViewModel(application: Application) : AndroidViewModel(applicat
             )
 
             if (outcome is BlockOutcome.Success) {
-                prefs.setMacBlocked(device.macAddress, block)
+                if (block) {
+                    prefs.saveBlockedEntry(
+                        BlockedDeviceEntry(
+                            macAddress = device.macAddress,
+                            name = device.displayName,
+                            ipAddress = device.ipAddress,
+                            blockedAtMillis = System.currentTimeMillis()
+                        )
+                    )
+                } else {
+                    prefs.removeBlockedEntry(device.macAddress)
+                }
                 val event = DeviceEvent(
                     id = UUID.randomUUID().toString(),
                     deviceName = device.displayName,
@@ -207,6 +223,52 @@ class WifiMonitorViewModel(application: Application) : AndroidViewModel(applicat
                         devices = state.devices.map { item ->
                             if (item.id == device.id) item.copy(isBlocked = block) else item
                         },
+                        blockedDevices = prefs.loadBlockedEntries(),
+                        events = updatedEvents
+                    )
+                }
+            }
+
+            onResult(outcome)
+        }
+    }
+
+    fun unblockByEntry(
+        entry: BlockedDeviceEntry,
+        onResult: (BlockOutcome) -> Unit
+    ) {
+        viewModelScope.launch {
+            val config = _uiState.value.config
+            val outcome = tpLinkClient.setDeviceBlocked(
+                config = config,
+                macAddress = entry.macAddress,
+                description = entry.name,
+                blocked = false
+            )
+
+            if (outcome is BlockOutcome.Success) {
+                prefs.removeBlockedEntry(entry.macAddress)
+                val event = DeviceEvent(
+                    id = UUID.randomUUID().toString(),
+                    deviceName = entry.name,
+                    deviceKey = entry.macAddress.lowercase(),
+                    ipAddress = entry.ipAddress,
+                    type = EventType.UNBLOCKED,
+                    timestampMillis = System.currentTimeMillis()
+                )
+                val updatedEvents = (listOf(event) + _uiState.value.events).take(80)
+                prefs.saveEvents(updatedEvents)
+
+                _uiState.update { state ->
+                    state.copy(
+                        devices = state.devices.map { item ->
+                            if (item.macAddress.equals(entry.macAddress, ignoreCase = true)) {
+                                item.copy(isBlocked = false)
+                            } else {
+                                item
+                            }
+                        },
+                        blockedDevices = prefs.loadBlockedEntries(),
                         events = updatedEvents
                     )
                 }

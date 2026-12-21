@@ -257,18 +257,43 @@ class ZteRouterClient {
             sessionToken = (loginResult as LoginResult.Success).sessionToken
 
             val homeHtml = executeGet(client, "$baseUrl/?_=${System.currentTimeMillis()}", baseUrl).orEmpty()
-            val discoveredFilterTags = discoverTagsFromHtml(homeHtml, FILTER_KEYWORDS)
-                .filter { it.endsWith(".lua") }
+            val discoveredFilterTags = LinkedHashSet<String>()
+            discoveredFilterTags.addAll(discoverTagsFromHtml(homeHtml, FILTER_KEYWORDS))
+
+            // Expand halaman menu keamanan / WiFi untuk menemukan tag MAC Filter asli milik ZTE F672Y
+            val menuViewsToProbe = listOf(
+                "firewall", "security", "wlanConfig", "wlanBasic", "localNet",
+                "macFilter", "wlanMacFilter", "parentalCtrl", "accessCtrl", "internet"
+            )
+            for (view in menuViewsToProbe) {
+                val viewHtml = executeGet(
+                    client,
+                    "$baseUrl/?_type=menuView&_tag=$view&_=${System.currentTimeMillis()}",
+                    baseUrl
+                ) ?: continue
+                val viewToken = extractSessionTokenFromText(viewHtml)
+                if (viewToken.isNotBlank()) sessionToken = viewToken
+                discoveredFilterTags.addAll(discoverTagsFromHtml(viewHtml, FILTER_KEYWORDS))
+            }
 
             val defaultFilterTags = listOf(
                 "wlan_macfilter_lua.lua",
+                "wlan_wlanmacfilter_lua.lua",
+                "wlan_macfilter_conf_lua.lua",
                 "firewall_macfilter_lua.lua",
                 "localnet_macfilter_lua.lua",
+                "macfilter_lua.lua",
+                "accessdev_blacklist_lua.lua",
+                "parentalctrl_macfilter_lua.lua",
+                "wlan_acl_lua.lua",
                 "access_control_lua.lua",
-                "security_macfilter_lua.lua"
+                "security_macfilter_lua.lua",
+                "net_macfilter_lua.lua"
             )
 
-            val candidates = (discoveredFilterTags + defaultFilterTags).distinct()
+            val candidates = (discoveredFilterTags.filter { it.endsWith(".lua") } + defaultFilterTags).distinct()
+            val debugErrors = mutableListOf<String>()
+
             for (tag in candidates) {
                 val getUrl = "$baseUrl/?_type=menuData&_tag=$tag&_sessionTOKEN=$sessionToken&_=${System.currentTimeMillis()}"
                 val currentXml = executeGet(client, getUrl, baseUrl) ?: continue
@@ -279,26 +304,52 @@ class ZteRouterClient {
                 val objId = Regex("""<([A-Z0-9_]+ID)>""").find(currentXml)?.groupValues?.get(1)
                     ?: "OBJ_WLANMACFILTER_ID"
                 val pageToken = extractSessionTokenFromText(currentXml).ifBlank { sessionToken }
-                val macField = if (currentXml.contains("SrcMacAddr", true)) "SrcMacAddr" else "MACAddress"
+                val paraNames = Regex("""<ParaName>\s*([^<]+?)\s*</ParaName>""", RegexOption.IGNORE_CASE)
+                    .findAll(currentXml).map { it.groupValues[1].trim() }.toSet()
+
+                val macField = when {
+                    paraNames.any { it.equals("SrcMacAddr", true) } -> paraNames.first { it.equals("SrcMacAddr", true) }
+                    paraNames.any { it.equals("MACAddress", true) } -> paraNames.first { it.equals("MACAddress", true) }
+                    paraNames.any { it.equals("MacAddr", true) } -> paraNames.first { it.equals("MacAddr", true) }
+                    paraNames.any { it.equals("DestMacAddr", true) } -> paraNames.first { it.equals("DestMacAddr", true) }
+                    currentXml.contains("SrcMacAddr", true) -> "SrcMacAddr"
+                    else -> "MACAddress"
+                }
+                val nameField = when {
+                    paraNames.any { it.equals("RuleName", true) } -> paraNames.first { it.equals("RuleName", true) }
+                    paraNames.any { it.equals("Description", true) } -> paraNames.first { it.equals("Description", true) }
+                    else -> "Name"
+                }
+                val enableField = when {
+                    paraNames.any { it.equals("Enabled", true) } -> paraNames.first { it.equals("Enabled", true) }
+                    else -> "Enable"
+                }
                 val safeName = description.replace(Regex("[^a-zA-Z0-9 _-]"), "").take(20).ifBlank { "Blocked" }
 
                 if (blocked) {
-                    val form = FormBody.Builder()
-                        .add("IF_ACTION", "Apply")
-                        .add("_InstID", "-1")
-                        .add("Enable", "1")
-                        .add("Name", safeName)
-                        .add(macField, normalizedMac)
-                        .add("Action", "Drop")
-                        .add("OBJ_NAME", objId)
-                        .add("_sessionTOKEN", pageToken)
-                        .build()
+                    for (actionVerb in listOf("Apply", "New")) {
+                        val form = FormBody.Builder()
+                            .add("IF_ACTION", actionVerb)
+                            .add("_InstID", "-1")
+                            .add(enableField, "1")
+                            .add(nameField, safeName)
+                            .add(macField, normalizedMac)
+                            .add("Action", "Drop")
+                            .add("OBJ_NAME", objId)
+                            .add("_sessionTOKEN", pageToken)
+                            .build()
 
-                    val resp = executePost(client, "$baseUrl/?_type=menuData&_tag=$tag", baseUrl, form)
-                    if (resp != null && (resp.contains("<IF_ERRORSTR>SUCC</IF_ERRORSTR>", true) || resp.contains(normalizedMac, true))) {
-                        return@withContext BlockOutcome.Success(
-                            "Perangkat ($normalizedMac) berhasil diblokir di router ZTE F672Y."
-                        )
+                        val resp = executePost(client, "$baseUrl/?_type=menuData&_tag=$tag", baseUrl, form)
+                        if (resp != null && (resp.contains("<IF_ERRORSTR>SUCC</IF_ERRORSTR>", true) || resp.contains(normalizedMac, true))) {
+                            return@withContext BlockOutcome.Success(
+                                "Perangkat ($normalizedMac) berhasil diblokir di router ZTE F672Y."
+                            )
+                        } else if (resp != null) {
+                            val errStr = Regex("""<IF_ERRORSTR>\s*([^<]+?)\s*</IF_ERRORSTR>""").find(resp)?.groupValues?.get(1).orEmpty()
+                            if (errStr.isNotBlank() && errStr != "SessionTimeout") {
+                                debugErrors.add("$tag($actionVerb)=$errStr")
+                            }
+                        }
                     }
                 } else {
                     val instId = findZteInstanceIdByMac(currentXml, normalizedMac)
@@ -323,9 +374,15 @@ class ZteRouterClient {
                 }
             }
 
-            BlockOutcome.Failure(
-                "Login ZTE F672Y berhasil, tetapi endpoint MAC Filter belum menerima perintah dari akun ini. Pastikan memakai akun admin penuh."
-            )
+            val discoveredSummary = discoveredFilterTags.filter { it.endsWith(".lua") }.take(5).joinToString(", ")
+            val errSummary = debugErrors.distinct().take(4).joinToString(", ")
+            val detail = buildString {
+                append("Login ZTE F672Y berhasil, tetapi endpoint MAC Filter belum menerima perintah.")
+                if (discoveredSummary.isNotBlank()) append(" Filter: [$discoveredSummary].")
+                if (errSummary.isNotBlank()) append(" Resp: [$errSummary].")
+                append(" Pastikan memakai akun admin penuh.")
+            }
+            BlockOutcome.Failure(detail)
         } catch (e: Exception) {
             BlockOutcome.Failure("Gagal mengirim perintah blokir ke ZTE F672Y: ${e.localizedMessage ?: "Error"}")
         } finally {

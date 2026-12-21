@@ -2,6 +2,7 @@ package com.example.wifimonitor.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.wifimonitor.data.model.BlockedDeviceEntry
 import com.example.wifimonitor.data.model.ConnectionMode
 import com.example.wifimonitor.data.model.DeviceEvent
 import com.example.wifimonitor.data.model.DeviceMeta
@@ -116,8 +117,67 @@ class DevicePreferences(context: Context) {
     }
 
     fun loadBlockedMacs(): Set<String> {
+        val fromEntries = loadBlockedEntries().map { it.macAddress.uppercase() }.toSet()
         val stored = prefs.getStringSet(KEY_BLOCKED_MACS, emptySet()).orEmpty()
-        return stored.map { it.uppercase() }.toSet()
+            .map { it.uppercase() }
+            .toSet()
+        return fromEntries + stored
+    }
+
+    fun loadBlockedEntries(): List<BlockedDeviceEntry> {
+        val raw = prefs.getString(KEY_BLOCKED_ENTRIES, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val mac = obj.optString("macAddress").trim().uppercase()
+                    if (mac.isBlank()) continue
+                    add(
+                        BlockedDeviceEntry(
+                            macAddress = mac,
+                            name = obj.optString("name").ifBlank { "Perangkat $mac" },
+                            ipAddress = obj.optString("ipAddress").ifBlank { "-" },
+                            blockedAtMillis = obj.optLong("blockedAtMillis", System.currentTimeMillis())
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveBlockedEntry(entry: BlockedDeviceEntry) {
+        val normalized = entry.macAddress.trim().uppercase()
+        if (normalized.isBlank()) return
+        val updated = loadBlockedEntries()
+            .filterNot { it.macAddress.equals(normalized, ignoreCase = true) }
+            .toMutableList()
+        updated.add(0, entry.copy(macAddress = normalized))
+        persistBlockedEntries(updated)
+        setMacBlocked(normalized, true)
+    }
+
+    fun removeBlockedEntry(mac: String) {
+        val normalized = mac.trim().uppercase()
+        if (normalized.isBlank()) return
+        val updated = loadBlockedEntries()
+            .filterNot { it.macAddress.equals(normalized, ignoreCase = true) }
+        persistBlockedEntries(updated)
+        setMacBlocked(normalized, false)
+    }
+
+    private fun persistBlockedEntries(entries: List<BlockedDeviceEntry>) {
+        val array = JSONArray()
+        entries.forEach { entry ->
+            array.put(
+                JSONObject()
+                    .put("macAddress", entry.macAddress)
+                    .put("name", entry.name)
+                    .put("ipAddress", entry.ipAddress)
+                    .put("blockedAtMillis", entry.blockedAtMillis)
+            )
+        }
+        prefs.edit().putString(KEY_BLOCKED_ENTRIES, array.toString()).apply()
     }
 
     fun setMacBlocked(mac: String, blocked: Boolean) {
@@ -140,6 +200,7 @@ class DevicePreferences(context: Context) {
         private const val KEY_DEVICE_META = "device_meta"
         private const val KEY_EVENTS = "device_events"
         private const val KEY_BLOCKED_MACS = "blocked_macs"
+        private const val KEY_BLOCKED_ENTRIES = "blocked_entries"
         private const val MAX_EVENTS = 80
     }
 }

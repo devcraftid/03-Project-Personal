@@ -135,6 +135,18 @@ private fun WiFiMonitorApp(vm: WifiMonitorViewModel = viewModel()) {
                             }
                         }
                     },
+                    onUnblockEntry = { entry, onDone ->
+                        vm.unblockByEntry(entry) { outcome ->
+                            val msg = when (outcome) {
+                                is BlockOutcome.Success -> outcome.message
+                                is BlockOutcome.Failure -> outcome.message
+                            }
+                            onDone()
+                            scope.launch {
+                                snackbarHostState.showSnackbar(msg)
+                            }
+                        }
+                    },
                     onSwitchMode = { mode ->
                         vm.switchMode(mode)
                         scope.launch {

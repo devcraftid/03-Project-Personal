@@ -24,7 +24,8 @@ enum class DeviceFilter(val label: String) {
     ALL("Semua"),
     UNKNOWN("Asing"),
     KNOWN("Dikenal"),
-    ONLINE("Online")
+    ONLINE("Online"),
+    BLOCKED("Diblokir")
 }
 
 enum class EventType {
@@ -75,6 +76,13 @@ data class DeviceEvent(
     val ipAddress: String,
     val type: EventType,
     val timestampMillis: Long
+)
+
+data class BlockedDeviceEntry(
+    val macAddress: String,
+    val name: String,
+    val ipAddress: String = "-",
+    val blockedAtMillis: Long = System.currentTimeMillis()
 )
 
 data class RouterConfig(

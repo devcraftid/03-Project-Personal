@@ -75,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.wifimonitor.data.model.BlockedDeviceEntry
 import com.example.wifimonitor.data.model.ConnectedDevice
 import com.example.wifimonitor.data.model.ConnectionMode
 import com.example.wifimonitor.data.model.DeviceFilter
@@ -102,9 +103,11 @@ fun MonitorScreen(
     onSearchChange: (String) -> Unit,
     onSaveDeviceDetails: (ConnectedDevice, String, Boolean) -> Unit,
     onToggleBlockDevice: (ConnectedDevice, Boolean, () -> Unit) -> Unit,
+    onUnblockEntry: (BlockedDeviceEntry, () -> Unit) -> Unit,
     onSwitchMode: (ConnectionMode) -> Unit
 ) {
     var selectedDevice by remember { mutableStateOf<ConnectedDevice?>(null) }
+    var unblockingMac by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -118,7 +121,9 @@ fun MonitorScreen(
         )
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -126,7 +131,8 @@ fun MonitorScreen(
                 StatsRow(
                     active = state.totalActive,
                     known = state.knownCount,
-                    unknown = state.unknownCount
+                    unknown = state.unknownCount,
+                    blocked = state.blockedCount
                 )
             }
 
@@ -146,24 +152,55 @@ fun MonitorScreen(
                     onSearchChange = onSearchChange,
                     selectedFilter = state.filter,
                     onFilterChange = onFilterChange,
-                    unknownCount = state.unknownCount
+                    unknownCount = state.unknownCount,
+                    blockedCount = state.blockedCount
                 )
             }
 
-            val visibleDevices = state.filteredDevices
-            if (visibleDevices.isEmpty() && !state.isScanning) {
-                item {
-                    EmptyDeviceState(
-                        isFiltered = state.searchQuery.isNotBlank() || state.filter != DeviceFilter.ALL,
-                        onRefresh = onRefresh
-                    )
+            if (state.filter == DeviceFilter.BLOCKED) {
+                val query = state.searchQuery.trim().lowercase()
+                val visibleBlocked = state.blockedDevices.filter { entry ->
+                    query.isEmpty() ||
+                        entry.name.lowercase().contains(query) ||
+                        entry.macAddress.lowercase().contains(query) ||
+                        entry.ipAddress.contains(query)
+                }
+                if (visibleBlocked.isEmpty()) {
+                    item {
+                        EmptyBlockedState()
+                    }
+                } else {
+                    items(visibleBlocked, key = { "blocked-${it.macAddress}" }) { entry ->
+                        BlockedDeviceCard(
+                            entry = entry,
+                            isUnblocking = unblockingMac == entry.macAddress,
+                            onUnblock = {
+                                unblockingMac = entry.macAddress
+                                onUnblockEntry(entry) {
+                                    if (unblockingMac == entry.macAddress) {
+                                        unblockingMac = null
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
             } else {
-                items(visibleDevices, key = { it.id }) { device ->
-                    DeviceCard(
-                        device = device,
-                        onClick = { selectedDevice = device }
-                    )
+                val visibleDevices = state.filteredDevices
+                if (visibleDevices.isEmpty() && !state.isScanning) {
+                    item {
+                        EmptyDeviceState(
+                            isFiltered = state.searchQuery.isNotBlank() || state.filter != DeviceFilter.ALL,
+                            onRefresh = onRefresh
+                        )
+                    }
+                } else {
+                    items(visibleDevices, key = { it.id }) { device ->
+                        DeviceCard(
+                            device = device,
+                            onClick = { selectedDevice = device }
+                        )
+                    }
                 }
             }
 
@@ -260,7 +297,7 @@ private fun HeaderSection(
                         text = if (state.wifiInfo.isConnectedToWifi) {
                             state.wifiInfo.ssid
                         } else {
-                            "TP-Link WiFi Monitor"
+                            "WiFi Monitor"
                         },
                         color = TextPrimary,
                         fontSize = 20.sp,
@@ -294,19 +331,23 @@ private fun HeaderSection(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Wifi,
                         contentDescription = null,
                         tint = TextSecondary,
                         modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = if (state.statusDetail.isNotBlank()) {
                             "${state.sourceLabel} • ${state.statusDetail}"
@@ -314,21 +355,22 @@ private fun HeaderSection(
                             state.sourceLabel
                         },
                         color = TextSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
                 if (state.lastUpdatedMillis > 0L) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     val formatted = remember(state.lastUpdatedMillis) {
                         SimpleDateFormat("HH:mm:ss", Locale.getDefault())
                             .format(Date(state.lastUpdatedMillis))
                     }
                     Text(
-                        text = "Update $formatted",
+                        text = formatted,
                         color = AccentCyan,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace
                     )
                 }
@@ -341,13 +383,14 @@ private fun HeaderSection(
 private fun StatsRow(
     active: Int,
     known: Int,
-    unknown: Int
+    unknown: Int,
+    blocked: Int
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         StatCard(
             label = "Aktif",
@@ -365,6 +408,12 @@ private fun StatsRow(
             label = "Asing",
             value = unknown.toString(),
             accent = if (unknown > 0) AccentAmber else TextSecondary,
+            modifier = Modifier.weight(1f)
+        )
+        StatCard(
+            label = "Diblokir",
+            value = blocked.toString(),
+            accent = if (blocked > 0) AccentCoral else TextSecondary,
             modifier = Modifier.weight(1f)
         )
     }
@@ -470,7 +519,8 @@ private fun SearchAndFilterBar(
     onSearchChange: (String) -> Unit,
     selectedFilter: DeviceFilter,
     onFilterChange: (DeviceFilter) -> Unit,
-    unknownCount: Int
+    unknownCount: Int,
+    blockedCount: Int
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -519,10 +569,10 @@ private fun SearchAndFilterBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             DeviceFilter.entries.forEach { filter ->
-                val chipLabel = if (filter == DeviceFilter.UNKNOWN && unknownCount > 0) {
-                    "${filter.label} ($unknownCount)"
-                } else {
-                    filter.label
+                val chipLabel = when {
+                    filter == DeviceFilter.UNKNOWN && unknownCount > 0 -> "${filter.label} ($unknownCount)"
+                    filter == DeviceFilter.BLOCKED && blockedCount > 0 -> "${filter.label} ($blockedCount)"
+                    else -> filter.label
                 }
                 FilterChip(
                     selected = selectedFilter == filter,
@@ -683,6 +733,142 @@ private fun DeviceCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BlockedDeviceCard(
+    entry: BlockedDeviceEntry,
+    isUnblocking: Boolean,
+    onUnblock: () -> Unit
+) {
+    val timeLabel = remember(entry.blockedAtMillis) {
+        SimpleDateFormat("dd MMM • HH:mm", Locale.getDefault())
+            .format(Date(entry.blockedAtMillis))
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+        border = BorderStroke(1.dp, AccentCoral.copy(alpha = 0.55f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AccentCoral.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Block,
+                    contentDescription = null,
+                    tint = AccentCoral,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = entry.name,
+                    color = TextPrimary,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (entry.ipAddress != "-" && entry.ipAddress.isNotBlank()) {
+                        "${entry.ipAddress} • ${entry.macAddress}"
+                    } else {
+                        entry.macAddress
+                    },
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Diblokir $timeLabel",
+                    color = AccentCoral,
+                    fontSize = 11.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Button(
+                onClick = onUnblock,
+                enabled = !isUnblocking,
+                colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                if (isUnblocking) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = "Buka",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyBlockedState() {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+        border = BorderStroke(1.dp, BorderSubtle)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = AccentEmerald,
+                modifier = Modifier.size(36.dp)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Belum ada perangkat yang diblokir",
+                color = TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Perangkat yang berhasil diblokir di router akan muncul di sini agar mudah dibuka kembali.",
+                color = TextSecondary,
+                fontSize = 12.sp
+            )
         }
     }
 }
