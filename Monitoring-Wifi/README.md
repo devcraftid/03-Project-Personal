@@ -42,11 +42,16 @@ app/src/main/java/com/example/wifimonitor/
         └── SettingsScreen.kt           # Pengaturan router, mode, interval, notifikasi
 ```
 
+## Download APK
+
+File APK siap install tersedia di:
+- [`releases/TP-Link-WiFi-Monitor-v1.0.0.apk`](releases/TP-Link-WiFi-Monitor-v1.0.0.apk) (Debug APK, v1.0.0, ~16.6 MB, Android 7.0+ / minSdk 24)
+
 ## Cara Menjalankan (Android Studio)
 
 1. Buka **Android Studio** (disarankan versi Ladybug / terbaru).
-2. Pilih **Open** lalu arahkan ke folder proyek ini (`c:\Souce_Code\Project\Test`).
-3. Tunggu **Gradle Sync** selesai (Android Studio akan otomatis mengunduh Gradle wrapper & dependensi yang diperlukan).
+2. Pilih **Open** lalu arahkan ke folder proyek ini (`Monitoring-Wifi`).
+3. Tunggu **Gradle Sync** selesai (jika menggunakan JDK 25, gunakan Gradle 9.x seperti 9.8.2).
 4. Sambungkan HP Android (USB Debugging aktif) atau jalankan Emulator, lalu klik **Run**.
 5. Saat pertama kali dibuka:
    - Izinkan akses **Lokasi** (diperlukan Android untuk membaca SSID WiFi) dan **Notifikasi** (Android 13+).
