@@ -1,18 +1,18 @@
-node_modules
-dist
-dev-dist
-build
+# Environment & secrets
 .env
 .env.*
 !.env.example
+
+# Dependencies & build artifacts
+node_modules/
+dist/
+dist-ssr/
+build/
+target/
+*.local
+
+# Logs & OS files
 *.log
 .DS_Store
-apps/api/data
-apps/api/backups
-data
-backups
-coverage
-local.properties
-apps/web/android/.gradle
-apps/web/android/app/build
-apps/web/android/build
+Thumbs.db
+.gradle/
