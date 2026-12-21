@@ -147,7 +147,7 @@ fun SettingsScreen(
 
             // Kredensial router TP-Link
             item {
-                SectionCard(title = "Login Admin TP-Link") {
+                SectionCard(title = "Login Admin Router (ZTE F672Y / TP-Link)") {
                     OutlinedTextField(
                         value = routerIp,
                         onValueChange = { routerIp = it },
@@ -211,7 +211,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Tip: Kredensial disimpan lokal di HP ini saja. Jika firmware router memakai enkripsi modern sehingga API tidak bisa dibaca langsung, gunakan mode Scan WiFi Lokal agar tetap bisa monitoring penuh di dalam aplikasi.",
+                        text = "Tip: Router ZTE F672Y (192.168.1.1) terdeteksi otomatis menggunakan login SHA-256 resmi. Kredensial disimpan lokal di HP ini saja. Pilih mode Router (ZTE / TP-Link) untuk membaca MAC asli & mengaktifkan blokir real.",
                         color = TextSecondary,
                         fontSize = 11.sp,
                         lineHeight = 16.sp

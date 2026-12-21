@@ -28,6 +28,8 @@ import java.util.concurrent.TimeUnit
  */
 class TpLinkRouterClient {
 
+    private val zteClient = ZteRouterClient()
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
@@ -40,6 +42,12 @@ class TpLinkRouterClient {
         gatewayIpFallback: String? = null
     ): ScanOutcome = withContext(Dispatchers.IO) {
         val baseUrl = config.baseUrl
+
+        // 0. Auto-deteksi router ZTE WebUI v3 (mis. ZTE F672Y di 192.168.1.1)
+        if (zteClient.isZteWebUiV3(baseUrl)) {
+            return@withContext zteClient.fetchConnectedDevices(config)
+        }
+
         val routerHost = baseUrl
             .removePrefix("http://")
             .removePrefix("https://")
@@ -384,6 +392,17 @@ class TpLinkRouterClient {
         }
 
         val baseUrl = config.baseUrl
+
+        // 0. Auto-deteksi router ZTE WebUI v3 (mis. ZTE F672Y di 192.168.1.1)
+        if (zteClient.isZteWebUiV3(baseUrl)) {
+            return@withContext zteClient.setDeviceBlocked(
+                config = config,
+                macAddress = macAddress,
+                description = description,
+                blocked = blocked
+            )
+        }
+
         val authHeader = buildBasicAuthHeader(config.username, config.password)
         val authCookie = "Authorization=" + URLEncoder.encode(authHeader, "UTF-8")
 

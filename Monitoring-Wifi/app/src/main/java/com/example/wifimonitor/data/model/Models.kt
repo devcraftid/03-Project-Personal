@@ -6,8 +6,8 @@ enum class ConnectionMode(val label: String, val description: String) {
         description = "Pindai semua perangkat aktif secara realtime di jaringan WiFi yang sama tanpa login router"
     ),
     TPLINK_ROUTER(
-        label = "Router TP-Link",
-        description = "Ambil daftar perangkat langsung dari halaman admin TP-Link (DHCP & Wireless)"
+        label = "Router (ZTE / TP-Link)",
+        description = "Login langsung ke router ZTE F672Y / TP-Link (192.168.1.1) untuk daftar perangkat + MAC asli & blokir real"
     )
 }
 

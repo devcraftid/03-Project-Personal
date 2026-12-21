@@ -7,7 +7,7 @@ Aplikasi Android Native (Kotlin + Jetpack Compose + Material 3) untuk memantau s
 - **Dashboard Realtime**: Menampilkan status koneksi live, SSID WiFi aktif, countdown auto-refresh, jumlah perangkat **Aktif / Dikenal / Asing**, dan tombol refresh manual.
 - **100% Native Di Dalam Aplikasi (Tanpa WebView & Tanpa Mode Demo)**:
   1. **Scan WiFi Lokal (Default)**: Pemindaian subnet `/24` multi-protokol langsung dari HP tanpa login router dan tanpa membuka website — menggabungkan **ICMP ping**, **TCP multi-port probe** (deteksi layanan iPhone, Windows/SMB, Google Cast/TV, Printer, IP Camera, IoT, SSH, NAS), **SSDP / UPnP multicast discovery**, **NetBIOS Name Query (UDP 137)**, reverse DNS, serta pembacaan latensi (`ms`).
-  2. **Router TP-Link**: Mengambil daftar klien langsung dari halaman admin router TP-Link (`http://192.168.1.1`) di balik layar (mendukung firmware klasik `TL-WR` series via DHCP/Wireless list serta probe `/cgi?5` RPC).
+  2. **Router (ZTE F672Y / TP-Link)**: Auto-deteksi **ZTE WebUI v3 (F672Y)** di `http://192.168.1.1` dengan login resmi SHA-256 + session token untuk membaca daftar perangkat (MAC asli) & **Blokir Real**, sekaligus tetap mendukung TP-Link klasik (`TL-WR`) dan CGI RPC.
 - **Blokir / Buka Blokir Real di Router**: Tombol **Blokir di Router** di detail perangkat mengirim aturan MAC Filter langsung ke router (`192.168.1.1`) via TP-Link Legacy (`userRpm/WlanMacFilterRpm.htm`) atau CGI RPC (`/cgi?3`/`/cgi?4`). Status hanya ditandai **Diblokir** jika router benar-benar menerima perintah.
 - **Alias & Tagging Perangkat**: Ketuk perangkat untuk memberi nama alias (mis. `HP Adik`, `Laptop Kerja`) dan tandai sebagai **Dikenal** atau **Asing**. Tersimpan lokal di HP.
 - **Notifikasi Perangkat Baru**: Peringatan otomatis (Android notification) setiap kali ada perangkat baru terhubung ke WiFi.
@@ -24,7 +24,8 @@ app/src/main/java/com/example/wifimonitor/
 │   ├── local/DevicePreferences.kt      # Penyimpanan konfigurasi, alias perangkat, & riwayat
 │   ├── model/Models.kt                 # Model data & state
 │   └── network/
-│       ├── TpLinkRouterClient.kt       # Integrasi halaman admin TP-Link (Legacy & CGI)
+│       ├── TpLinkRouterClient.kt       # Auto-deteksi ZTE/TP-Link & integrasi admin router
+│       ├── ZteRouterClient.kt          # Client native ZTE F672Y (SHA-256 token + MAC Filter)
 │       ├── LanScanner.kt               # Scanner WiFi lokal (/24) paralel
 │       ├── WifiInfoProvider.kt         # Pembaca SSID, gateway IP, dan info WiFi aktif
 │       └── MacVendorLookup.kt          # Lookup OUI vendor & inferensi tipe perangkat
@@ -42,7 +43,7 @@ app/src/main/java/com/example/wifimonitor/
 ## Download APK
 
 File APK siap install tersedia di:
-- [`releases/TP-Link-WiFi-Monitor-v1.3.0.apk`](releases/TP-Link-WiFi-Monitor-v1.3.0.apk) (Debug APK, v1.3.0, ~16.6 MB, Android 7.0+ / minSdk 24)
+- [`releases/TP-Link-WiFi-Monitor-v1.4.0.apk`](releases/TP-Link-WiFi-Monitor-v1.4.0.apk) (Debug APK, v1.4.0, ~16.6 MB, Android 7.0+ / minSdk 24)
 
 ## Cara Menjalankan (Android Studio)
 
