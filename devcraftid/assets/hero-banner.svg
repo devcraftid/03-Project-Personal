@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="1200" height="260" role="img" aria-label="devcraftid - Software Developer Hero Banner">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090D16" />
+      <stop offset="55%" stop-color="#0D1117" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+
+    <radialGradient id="glowBlue" cx="20%" cy="35%" r="50%">
+      <stop offset="0%" stop-color="#58A6FF" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#58A6FF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowPurple" cx="84%" cy="62%" r="45%">
+      <stop offset="0%" stop-color="#A371F7" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#A371F7" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#58A6FF" stop-opacity="0" />
+      <stop offset="25%" stop-color="#58A6FF" />
+      <stop offset="65%" stop-color="#A371F7" />
+      <stop offset="100%" stop-color="#7EE787" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="60%" stop-color="#E6EDF3" />
+      <stop offset="100%" stop-color="#79C0FF" />
+    </linearGradient>
+
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#30363D" stroke-width="0.6" stroke-opacity="0.4" />
+    </pattern>
+
+    <clipPath id="cardClip">
+      <rect x="2" y="2" width="1196" height="256" rx="16" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <rect width="1200" height="260" fill="url(#bgGrad)" />
+    <rect width="1200" height="260" fill="url(#grid)" />
+    <rect width="1200" height="260" fill="url(#glowBlue)" />
+    <rect width="1200" height="260" fill="url(#glowPurple)" />
+
+    <!-- Calm Static Geometric Accent (Right Side) -->
+    <g stroke="#30363D" stroke-width="1" fill="none" opacity="0.55">
+      <circle cx="990" cy="130" r="82" stroke-dasharray="4 6" />
+      <circle cx="990" cy="130" r="52" stroke="#58A6FF" stroke-opacity="0.3" />
+      <line x1="885" y1="130" x2="1095" y2="130" stroke-opacity="0.25" />
+      <line x1="990" y1="25" x2="990" y2="235" stroke-opacity="0.25" />
+    </g>
+    <g>
+      <circle cx="990" cy="130" r="4.5" fill="#79C0FF" />
+      <circle cx="1042" cy="130" r="3" fill="#7EE787" />
+      <circle cx="950" cy="92" r="3" fill="#A371F7" />
+    </g>
+
+    <!-- Top Edge Accent -->
+    <rect x="0" y="0" width="1200" height="2" fill="url(#accentLine)" />
+
+    <!-- Status Pill -->
+    <g transform="translate(64, 42)">
+      <rect x="0" y="0" width="272" height="28" rx="14" fill="#161B22" stroke="#30363D" stroke-width="1" />
+      <circle cx="16" cy="14" r="3.8" fill="#3FB950">
+        <animate attributeName="opacity" values="1;0.4;1" dur="2.8s" repeatCount="indefinite" />
+      </circle>
+      <text x="30" y="18.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600" fill="#C9D1D9" letter-spacing="0.8">
+        SYSTEMS · FULL-STACK · MOBILE
+      </text>
+    </g>
+
+    <!-- Brand Name -->
+    <text x="64" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="56" font-weight="800" fill="url(#titleGrad)" letter-spacing="-1.2">
+      devcraftid
+    </text>
+
+    <!-- Tagline -->
+    <text x="66" y="166" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="15.5" font-weight="500" fill="#8B949E">
+      <tspan fill="#58A6FF">&gt;_</tspan> Software Developer  <tspan fill="#30363D">|</tspan>  Full-Stack &amp; Mobile  <tspan fill="#30363D">|</tspan>  <tspan fill="#7EE787">Indonesia</tspan>
+    </text>
+
+    <!-- Clean Chips -->
+    <g transform="translate(64, 194)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5">
+      <rect x="0" y="0" width="146" height="28" rx="6" fill="#161B22" stroke="#30363D" />
+      <text x="12" y="18" fill="#8B949E">STACK <tspan fill="#79C0FF" font-weight="600">TS · Go · Dart</tspan></text>
+
+      <rect x="158" y="0" width="174" height="28" rx="6" fill="#161B22" stroke="#30363D" />
+      <text x="170" y="18" fill="#8B949E">FOCUS <tspan fill="#A371F7" font-weight="600">Clean Architecture</tspan></text>
+
+      <rect x="344" y="0" width="142" height="28" rx="6" fill="#161B22" stroke="#30363D" />
+      <text x="356" y="18" fill="#8B949E">BUILD <tspan fill="#7EE787" font-weight="600">Cloud-Native</tspan></text>
+    </g>
+
+    <rect x="64" y="240" width="1072" height="1" fill="url(#accentLine)" opacity="0.35" />
+  </g>
+
+  <rect x="1" y="1" width="1198" height="258" rx="16" fill="none" stroke="#30363D" stroke-width="1.2" />
+</svg>

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="devcraftid Developer Avatar">
+  <defs>
+    <linearGradient id="cardDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090D16" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <radialGradient id="aura" cx="50%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#58A6FF" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#0D1117" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="visorGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#58A6FF" />
+      <stop offset="100%" stop-color="#A371F7" />
+    </linearGradient>
+    <clipPath id="avatarClip">
+      <rect x="2" y="2" width="256" height="256" rx="18" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#avatarClip)">
+    <rect width="260" height="260" fill="url(#cardDark)" />
+    <circle cx="130" cy="120" r="105" fill="url(#aura)" />
+    <circle cx="130" cy="116" r="82" fill="none" stroke="#30363D" stroke-width="1" stroke-dasharray="4 6" opacity="0.6" />
+
+    <!-- Minimal Code Tags -->
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">
+      <rect x="20" y="36" width="42" height="22" rx="6" fill="#161B22" stroke="#30363D" />
+      <text x="41" y="51" text-anchor="middle" fill="#79C0FF">&lt;/&gt;</text>
+
+      <rect x="198" y="36" width="42" height="22" rx="6" fill="#161B22" stroke="#30363D" />
+      <text x="219" y="51" text-anchor="middle" fill="#D2A8FF">{ }</text>
+    </g>
+
+    <!-- Character (Calm, clean vector) -->
+    <path d="M 74 198 C 74 152 96 138 130 138 C 164 138 186 152 186 198 Z" fill="#161B22" stroke="#30363D" stroke-width="1.4" />
+    <path d="M 106 142 Q 130 160 154 142" fill="none" stroke="#58A6FF" stroke-width="1.8" stroke-opacity="0.6" />
+
+    <!-- Headphones & Hood -->
+    <path d="M 86 108 C 86 70 174 70 174 108" fill="none" stroke="#30363D" stroke-width="6.5" stroke-linecap="round" />
+    <rect x="94" y="76" width="72" height="68" rx="26" fill="#1F2937" stroke="#30363D" stroke-width="1.4" />
+    <rect x="101" y="86" width="58" height="48" rx="16" fill="#090D16" stroke="#21262D" stroke-width="1" />
+
+    <!-- Clean Visor -->
+    <rect x="108" y="102" width="44" height="14" rx="7" fill="url(#visorGrad)" opacity="0.9" />
+
+    <rect x="81" y="96" width="12" height="28" rx="5" fill="#161B22" stroke="#30363D" stroke-width="1.4" />
+    <rect x="167" y="96" width="12" height="28" rx="5" fill="#161B22" stroke="#30363D" stroke-width="1.4" />
+
+    <!-- Laptop -->
+    <rect x="48" y="224" width="164" height="7" rx="3.5" fill="#21262D" stroke="#30363D" stroke-width="1" />
+    <rect x="62" y="164" width="136" height="62" rx="8" fill="#0D1117" stroke="#58A6FF" stroke-width="1.2" stroke-opacity="0.65" />
+    <rect x="66" y="168" width="128" height="54" rx="5" fill="#101826" />
+
+    <!-- Clean Static Code Lines + Single Blinking Cursor -->
+    <rect x="76" y="178" width="42" height="3.5" rx="1.5" fill="#FF7B72" />
+    <rect x="122" y="178" width="50" height="3.5" rx="1.5" fill="#79C0FF" />
+    <rect x="84" y="189" width="70" height="3.5" rx="1.5" fill="#A5D6FF" />
+    <rect x="84" y="200" width="52" height="3.5" rx="1.5" fill="#7EE787" />
+    <rect x="140" y="200" width="32" height="3.5" rx="1.5" fill="#D2A8FF" />
+    <rect x="76" y="211" width="34" height="3.5" rx="1.5" fill="#58A6FF" />
+    <rect x="114" y="210" width="5" height="6" rx="1" fill="#79C0FF">
+      <animate attributeName="opacity" values="1;0;1" dur="1.2s" repeatCount="indefinite" />
+    </rect>
+
+    <text x="130" y="248" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#8B949E" letter-spacing="1.2">
+      DEVCRAFTID
+    </text>
+  </g>
+
+  <rect x="1" y="1" width="258" height="258" rx="18" fill="none" stroke="#30363D" stroke-width="1.2" />
+</svg>

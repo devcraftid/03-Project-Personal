@@ -1,0 +1,19 @@
+{
+  "java.import.gradle.enabled": false,
+  "java.jdt.ls.androidSupport.enabled": false,
+  "java.autobuild.enabled": false,
+  "java.configuration.updateBuildConfiguration": "disabled",
+  "java.import.generatesMetadataFilesAtProjectRoot": false,
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/apps/web/android/**",
+    "**/.metadata/**",
+    "**/archetype-resources/**",
+    "**/META-INF/maven/**"
+  ],
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/apps/web/android/.gradle/**": true,
+    "**/apps/web/android/app/build/**": true
+  }
+}

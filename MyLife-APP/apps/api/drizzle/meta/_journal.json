@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797558458898,
+      "tag": "0000_youthful_stature",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797570537836,
+      "tag": "0001_perpetual_speedball",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797581993054,
+      "tag": "0002_spotty_cargill",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797583632942,
+      "tag": "0003_organic_forgotten_one",
+      "breakpoints": true
+    }
+  ]
+}
