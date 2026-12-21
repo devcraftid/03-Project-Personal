@@ -211,7 +211,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Tip: Kredensial disimpan lokal di HP ini saja. Untuk TP-Link Archer/Deco modern dengan enkripsi baru, gunakan tab Web Router atau mode Scan WiFi Lokal.",
+                        text = "Tip: Kredensial disimpan lokal di HP ini saja. Jika firmware router memakai enkripsi modern sehingga API tidak bisa dibaca langsung, gunakan mode Scan WiFi Lokal agar tetap bisa monitoring penuh di dalam aplikasi.",
                         color = TextSecondary,
                         fontSize = 11.sp,
                         lineHeight = 16.sp

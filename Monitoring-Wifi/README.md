@@ -5,10 +5,9 @@ Aplikasi Android Native (Kotlin + Jetpack Compose + Material 3) untuk memantau s
 ## Fitur Utama
 
 - **Dashboard Realtime**: Menampilkan status koneksi live, SSID WiFi aktif, countdown auto-refresh, jumlah perangkat **Aktif / Dikenal / Asing**, dan tombol refresh manual.
-- **2 Mode Sumber Data Realtime (Tanpa Mode Demo)**:
-  1. **Scan WiFi Lokal (Default)**: Pemindaian subnet `/24` langsung dari HP tanpa login router (cocok untuk semua seri Archer, TL-WR, dan Deco).
-  2. **Router TP-Link**: Mengambil daftar klien langsung dari halaman admin router TP-Link (mendukung firmware klasik `TL-WR` series via DHCP/Wireless list serta probe `/cgi?5` RPC untuk beberapa model Archer).
-- **Tab Web Router (Built-in WebView)**: Jika router TP-Link Anda (Archer AX / Deco / firmware v6+) memakai login terenkripsi modern yang tidak mengizinkan pembacaan API langsung, halaman admin `http://192.168.1.1` tetap bisa dibuka langsung di dalam aplikasi.
+- **100% Native Di Dalam Aplikasi (Tanpa WebView & Tanpa Mode Demo)**:
+  1. **Scan WiFi Lokal (Default)**: Pemindaian subnet `/24` multi-protokol langsung dari HP tanpa login router dan tanpa membuka website — menggabungkan **ICMP ping**, **TCP multi-port probe** (deteksi layanan iPhone, Windows/SMB, Google Cast/TV, Printer, IP Camera, IoT, SSH, NAS), **SSDP / UPnP multicast discovery**, **NetBIOS Name Query (UDP 137)**, reverse DNS, serta pembacaan latensi (`ms`).
+  2. **Router TP-Link**: Mengambil daftar klien langsung dari halaman admin router TP-Link (`http://192.168.1.1`) di balik layar (mendukung firmware klasik `TL-WR` series via DHCP/Wireless list serta probe `/cgi?5` RPC).
 - **Alias & Tagging Perangkat**: Ketuk perangkat untuk memberi nama alias (mis. `HP Adik`, `Laptop Kerja`) dan tandai sebagai **Dikenal** atau **Asing**. Tersimpan lokal di HP.
 - **Notifikasi Perangkat Baru**: Peringatan otomatis (Android notification) setiap kali ada perangkat baru terhubung ke WiFi.
 - **Riwayat Koneksi**: Log perangkat yang masuk & keluar WiFi beserta waktu dan alamat IP.
@@ -36,14 +35,13 @@ app/src/main/java/com/example/wifimonitor/
     └── screens/
         ├── MonitorScreen.kt            # Dashboard & daftar perangkat + dialog detail
         ├── HistoryScreen.kt            # Riwayat koneksi masuk/keluar
-        ├── RouterWebScreen.kt          # WebView halaman admin TP-Link
         └── SettingsScreen.kt           # Pengaturan router, mode, interval, notifikasi
 ```
 
 ## Download APK
 
 File APK siap install tersedia di:
-- [`releases/TP-Link-WiFi-Monitor-v1.1.0.apk`](releases/TP-Link-WiFi-Monitor-v1.1.0.apk) (Debug APK, v1.1.0, ~16.6 MB, Android 7.0+ / minSdk 24)
+- [`releases/TP-Link-WiFi-Monitor-v1.2.0.apk`](releases/TP-Link-WiFi-Monitor-v1.2.0.apk) (Debug APK, v1.2.0, ~16.6 MB, Android 7.0+ / minSdk 24)
 
 ## Cara Menjalankan (Android Studio)
 

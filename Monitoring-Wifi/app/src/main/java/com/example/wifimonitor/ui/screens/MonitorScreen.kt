@@ -30,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DevicesOther
 import androidx.compose.material.icons.rounded.Laptop
-import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Router
@@ -100,8 +99,7 @@ fun MonitorScreen(
     onFilterChange: (DeviceFilter) -> Unit,
     onSearchChange: (String) -> Unit,
     onSaveDeviceDetails: (ConnectedDevice, String, Boolean) -> Unit,
-    onSwitchMode: (ConnectionMode) -> Unit,
-    onOpenWebRouter: () -> Unit
+    onSwitchMode: (ConnectionMode) -> Unit
 ) {
     var selectedDevice by remember { mutableStateOf<ConnectedDevice?>(null) }
 
@@ -134,9 +132,7 @@ fun MonitorScreen(
                     DiagnosticCard(
                         message = state.errorMessage,
                         suggestLanScan = state.suggestLanScan,
-                        suggestWebView = state.suggestWebView,
-                        onUseLanScan = { onSwitchMode(ConnectionMode.LAN_SCAN) },
-                        onOpenWebRouter = onOpenWebRouter
+                        onUseLanScan = { onSwitchMode(ConnectionMode.LAN_SCAN) }
                     )
                 }
             }
@@ -303,7 +299,11 @@ private fun HeaderSection(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = state.sourceLabel,
+                        text = if (state.statusDetail.isNotBlank()) {
+                            "${state.sourceLabel} • ${state.statusDetail}"
+                        } else {
+                            state.sourceLabel
+                        },
                         color = TextSecondary,
                         fontSize = 12.sp,
                         maxLines = 1,
@@ -400,9 +400,7 @@ private fun StatCard(
 private fun DiagnosticCard(
     message: String,
     suggestLanScan: Boolean,
-    suggestWebView: Boolean,
-    onUseLanScan: () -> Unit,
-    onOpenWebRouter: () -> Unit
+    onUseLanScan: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -450,22 +448,6 @@ private fun DiagnosticCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Scan WiFi Lokal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                if (suggestWebView) {
-                    OutlinedButton(
-                        onClick = onOpenWebRouter,
-                        border = BorderStroke(1.dp, AccentEmerald),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.OpenInBrowser,
-                            contentDescription = null,
-                            tint = AccentEmerald,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Web Router", color = AccentEmerald, fontSize = 12.sp)
                     }
                 }
             }

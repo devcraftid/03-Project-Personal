@@ -69,8 +69,8 @@ class TpLinkRouterClient {
             )
 
             probe.looksEncryptedOrModern -> ScanOutcome.Failure(
-                message = "Router TP-Link terdeteksi di $baseUrl, tetapi firmware ini memakai login terenkripsi modern (Archer/Deco/v6+). Gunakan tab \"Web Router\" untuk login langsung atau beralih ke mode \"Scan WiFi Lokal\".",
-                suggestWebView = true,
+                message = "Router di $baseUrl memakai login terenkripsi modern sehingga API tidak dapat dibaca langsung. Gunakan mode \"Scan WiFi Lokal\" untuk monitoring langsung di dalam aplikasi.",
+                suggestWebView = false,
                 suggestLanScan = true
             )
 
@@ -82,7 +82,7 @@ class TpLinkRouterClient {
 
             else -> ScanOutcome.Failure(
                 message = "Gagal membaca daftar perangkat dari $baseUrl (${probe.detail}). Periksa username/password, atau gunakan mode \"Scan WiFi Lokal\".",
-                suggestWebView = true,
+                suggestWebView = false,
                 suggestLanScan = true
             )
         }

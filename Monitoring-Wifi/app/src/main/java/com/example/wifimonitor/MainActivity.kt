@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -38,7 +37,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.wifimonitor.ui.WifiMonitorViewModel
 import com.example.wifimonitor.ui.screens.HistoryScreen
 import com.example.wifimonitor.ui.screens.MonitorScreen
-import com.example.wifimonitor.ui.screens.RouterWebScreen
 import com.example.wifimonitor.ui.screens.SettingsScreen
 import com.example.wifimonitor.ui.theme.AccentCyan
 import com.example.wifimonitor.ui.theme.BgDark
@@ -50,7 +48,6 @@ import kotlinx.coroutines.launch
 private enum class AppTab(val label: String, val icon: ImageVector) {
     MONITOR("Monitor", Icons.Rounded.Radar),
     HISTORY("Riwayat", Icons.Rounded.History),
-    WEB_ROUTER("Web Router", Icons.Rounded.Router),
     SETTINGS("Pengaturan", Icons.Rounded.Settings)
 }
 
@@ -130,8 +127,7 @@ private fun WiFiMonitorApp(vm: WifiMonitorViewModel = viewModel()) {
                         scope.launch {
                             snackbarHostState.showSnackbar("Mode diubah ke ${mode.label}")
                         }
-                    },
-                    onOpenWebRouter = { activeTab = AppTab.WEB_ROUTER }
+                    }
                 )
 
                 AppTab.HISTORY -> HistoryScreen(
@@ -142,10 +138,6 @@ private fun WiFiMonitorApp(vm: WifiMonitorViewModel = viewModel()) {
                             snackbarHostState.showSnackbar("Riwayat koneksi dibersihkan")
                         }
                     }
-                )
-
-                AppTab.WEB_ROUTER -> RouterWebScreen(
-                    routerUrl = state.config.baseUrl
                 )
 
                 AppTab.SETTINGS -> SettingsScreen(
