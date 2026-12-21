@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Card
@@ -129,8 +131,22 @@ fun HistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(events, key = { it.id }) { event ->
-                    val isJoin = event.type == EventType.JOINED
-                    val accent = if (isJoin) AccentEmerald else AccentCoral
+                    val accent = when (event.type) {
+                        EventType.JOINED, EventType.UNBLOCKED -> AccentEmerald
+                        EventType.LEFT, EventType.BLOCKED -> AccentCoral
+                    }
+                    val statusText = when (event.type) {
+                        EventType.JOINED -> "Terhubung"
+                        EventType.LEFT -> "Terputus"
+                        EventType.BLOCKED -> "Diblokir di Router"
+                        EventType.UNBLOCKED -> "Blokir Dibuka"
+                    }
+                    val icon = when (event.type) {
+                        EventType.JOINED -> Icons.Rounded.ArrowDownward
+                        EventType.LEFT -> Icons.Rounded.ArrowUpward
+                        EventType.BLOCKED -> Icons.Rounded.Block
+                        EventType.UNBLOCKED -> Icons.Rounded.CheckCircle
+                    }
                     val timeLabel = remember(event.timestampMillis) {
                         SimpleDateFormat("dd MMM • HH:mm:ss", Locale.getDefault())
                             .format(Date(event.timestampMillis))
@@ -155,11 +171,7 @@ fun HistoryScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (isJoin) {
-                                        Icons.Rounded.ArrowDownward
-                                    } else {
-                                        Icons.Rounded.ArrowUpward
-                                    },
+                                    imageVector = icon,
                                     contentDescription = null,
                                     tint = accent,
                                     modifier = Modifier.size(18.dp)
@@ -175,7 +187,7 @@ fun HistoryScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "${if (isJoin) "Terhubung" else "Terputus"} • ${event.ipAddress}",
+                                    text = "$statusText • ${event.ipAddress}",
                                     color = accent,
                                     fontSize = 12.sp
                                 )

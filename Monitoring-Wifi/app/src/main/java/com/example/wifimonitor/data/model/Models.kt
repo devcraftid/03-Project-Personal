@@ -29,7 +29,9 @@ enum class DeviceFilter(val label: String) {
 
 enum class EventType {
     JOINED,
-    LEFT
+    LEFT,
+    BLOCKED,
+    UNBLOCKED
 }
 
 data class ConnectedDevice(
@@ -43,6 +45,7 @@ data class ConnectedDevice(
     val signalInfo: String = "",
     val leaseTime: String = "",
     val isKnown: Boolean = false,
+    val isBlocked: Boolean = false,
     val isOnline: Boolean = true,
     val isRouter: Boolean = false,
     val isCurrentPhone: Boolean = false,
@@ -115,4 +118,9 @@ sealed interface ScanOutcome {
         val suggestWebView: Boolean = false,
         val suggestLanScan: Boolean = true
     ) : ScanOutcome
+}
+
+sealed interface BlockOutcome {
+    data class Success(val message: String) : BlockOutcome
+    data class Failure(val message: String) : BlockOutcome
 }

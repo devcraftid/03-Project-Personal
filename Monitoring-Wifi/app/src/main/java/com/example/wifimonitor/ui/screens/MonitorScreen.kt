@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DevicesOther
 import androidx.compose.material.icons.rounded.Laptop
@@ -99,6 +101,7 @@ fun MonitorScreen(
     onFilterChange: (DeviceFilter) -> Unit,
     onSearchChange: (String) -> Unit,
     onSaveDeviceDetails: (ConnectedDevice, String, Boolean) -> Unit,
+    onToggleBlockDevice: (ConnectedDevice, Boolean, () -> Unit) -> Unit,
     onSwitchMode: (ConnectionMode) -> Unit
 ) {
     var selectedDevice by remember { mutableStateOf<ConnectedDevice?>(null) }
@@ -177,6 +180,12 @@ fun MonitorScreen(
             onSave = { alias, isKnown ->
                 onSaveDeviceDetails(device, alias, isKnown)
                 selectedDevice = null
+            },
+            onToggleBlock = { block, onDone ->
+                onToggleBlockDevice(device, block) {
+                    onDone()
+                    selectedDevice = null
+                }
             }
         )
     }
@@ -549,12 +558,14 @@ private fun DeviceCard(
     onClick: () -> Unit
 ) {
     val statusColor = when {
+        device.isBlocked -> AccentCoral
         device.isRouter -> AccentCyan
         device.isCurrentPhone -> AccentEmerald
         device.isKnown -> AccentEmerald
         else -> AccentAmber
     }
     val statusLabel = when {
+        device.isBlocked -> "Diblokir"
         device.isRouter -> "Router"
         device.isCurrentPhone -> "HP Ini"
         device.isKnown -> "Dikenal"
@@ -736,10 +747,12 @@ private fun EmptyDeviceState(
 private fun DeviceDetailDialog(
     device: ConnectedDevice,
     onDismiss: () -> Unit,
-    onSave: (String, Boolean) -> Unit
+    onSave: (String, Boolean) -> Unit,
+    onToggleBlock: (Boolean, () -> Unit) -> Unit
 ) {
     var alias by remember(device.id) { mutableStateOf(device.alias) }
     var isKnown by remember(device.id) { mutableStateOf(device.isKnown) }
+    var isBlocking by remember(device.id) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -812,6 +825,56 @@ private fun DeviceDetailDialog(
                             checkedThumbColor = Color.White,
                             checkedTrackColor = AccentEmerald
                         )
+                    )
+                }
+
+                if (!device.isRouter && !device.isCurrentPhone) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Button(
+                        onClick = {
+                            isBlocking = true
+                            onToggleBlock(!device.isBlocked) {
+                                isBlocking = false
+                            }
+                        },
+                        enabled = !isBlocking,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (device.isBlocked) AccentEmerald else AccentCoral
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        if (isBlocking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Mengirim ke Router...", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(
+                                imageVector = if (device.isBlocked) Icons.Rounded.CheckCircle else Icons.Rounded.Block,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (device.isBlocked) "Buka Blokir di Router" else "Blokir di Router",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (device.macAddress.isBlank()) {
+                            "MAC belum terbaca. Gunakan mode Router TP-Link di Pengaturan agar blokir real bekerja."
+                        } else {
+                            "Blokir dieksekusi langsung ke MAC Filter router."
+                        },
+                        color = TextSecondary,
+                        fontSize = 10.5.sp,
+                        lineHeight = 14.sp
                     )
                 }
             }

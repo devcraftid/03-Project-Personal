@@ -115,6 +115,19 @@ class DevicePreferences(context: Context) {
         prefs.edit().putString(KEY_EVENTS, array.toString()).apply()
     }
 
+    fun loadBlockedMacs(): Set<String> {
+        val stored = prefs.getStringSet(KEY_BLOCKED_MACS, emptySet()).orEmpty()
+        return stored.map { it.uppercase() }.toSet()
+    }
+
+    fun setMacBlocked(mac: String, blocked: Boolean) {
+        val normalized = mac.trim().uppercase()
+        if (normalized.isBlank()) return
+        val updated = loadBlockedMacs().toMutableSet()
+        if (blocked) updated.add(normalized) else updated.remove(normalized)
+        prefs.edit().putStringSet(KEY_BLOCKED_MACS, updated).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "wifi_monitor_prefs"
         private const val KEY_ROUTER_IP = "router_ip"
@@ -126,6 +139,7 @@ class DevicePreferences(context: Context) {
         private const val KEY_NOTIFY_NEW = "notify_new"
         private const val KEY_DEVICE_META = "device_meta"
         private const val KEY_EVENTS = "device_events"
+        private const val KEY_BLOCKED_MACS = "blocked_macs"
         private const val MAX_EVENTS = 80
     }
 }

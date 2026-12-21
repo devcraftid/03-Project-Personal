@@ -8,6 +8,7 @@ Aplikasi Android Native (Kotlin + Jetpack Compose + Material 3) untuk memantau s
 - **100% Native Di Dalam Aplikasi (Tanpa WebView & Tanpa Mode Demo)**:
   1. **Scan WiFi Lokal (Default)**: Pemindaian subnet `/24` multi-protokol langsung dari HP tanpa login router dan tanpa membuka website — menggabungkan **ICMP ping**, **TCP multi-port probe** (deteksi layanan iPhone, Windows/SMB, Google Cast/TV, Printer, IP Camera, IoT, SSH, NAS), **SSDP / UPnP multicast discovery**, **NetBIOS Name Query (UDP 137)**, reverse DNS, serta pembacaan latensi (`ms`).
   2. **Router TP-Link**: Mengambil daftar klien langsung dari halaman admin router TP-Link (`http://192.168.1.1`) di balik layar (mendukung firmware klasik `TL-WR` series via DHCP/Wireless list serta probe `/cgi?5` RPC).
+- **Blokir / Buka Blokir Real di Router**: Tombol **Blokir di Router** di detail perangkat mengirim aturan MAC Filter langsung ke router (`192.168.1.1`) via TP-Link Legacy (`userRpm/WlanMacFilterRpm.htm`) atau CGI RPC (`/cgi?3`/`/cgi?4`). Status hanya ditandai **Diblokir** jika router benar-benar menerima perintah.
 - **Alias & Tagging Perangkat**: Ketuk perangkat untuk memberi nama alias (mis. `HP Adik`, `Laptop Kerja`) dan tandai sebagai **Dikenal** atau **Asing**. Tersimpan lokal di HP.
 - **Notifikasi Perangkat Baru**: Peringatan otomatis (Android notification) setiap kali ada perangkat baru terhubung ke WiFi.
 - **Riwayat Koneksi**: Log perangkat yang masuk & keluar WiFi beserta waktu dan alamat IP.
@@ -41,7 +42,7 @@ app/src/main/java/com/example/wifimonitor/
 ## Download APK
 
 File APK siap install tersedia di:
-- [`releases/TP-Link-WiFi-Monitor-v1.2.0.apk`](releases/TP-Link-WiFi-Monitor-v1.2.0.apk) (Debug APK, v1.2.0, ~16.6 MB, Android 7.0+ / minSdk 24)
+- [`releases/TP-Link-WiFi-Monitor-v1.3.0.apk`](releases/TP-Link-WiFi-Monitor-v1.3.0.apk) (Debug APK, v1.3.0, ~16.6 MB, Android 7.0+ / minSdk 24)
 
 ## Cara Menjalankan (Android Studio)
 

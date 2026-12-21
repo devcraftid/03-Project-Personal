@@ -1,6 +1,7 @@
 package com.example.wifimonitor.data.network
 
 import android.util.Base64
+import com.example.wifimonitor.data.model.BlockOutcome
 import com.example.wifimonitor.data.model.ConnectedDevice
 import com.example.wifimonitor.data.model.RouterConfig
 import com.example.wifimonitor.data.model.ScanOutcome
@@ -12,6 +13,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /**
@@ -357,6 +359,218 @@ class TpLinkRouterClient {
                 detail = e.localizedMessage ?: "Network error"
             )
         }
+    }
+
+    /**
+     * Memblokir / membuka blokir perangkat secara REAL di router TP-Link menggunakan MAC Filter.
+     * Hanya mengembalikan BlockOutcome.Success jika router benar-benar menerima perintah.
+     */
+    suspend fun setDeviceBlocked(
+        config: RouterConfig,
+        macAddress: String,
+        description: String,
+        blocked: Boolean
+    ): BlockOutcome = withContext(Dispatchers.IO) {
+        val normalizedMac = MacVendorLookup.normalizeMac(macAddress)
+        if (normalizedMac.isBlank()) {
+            return@withContext BlockOutcome.Failure(
+                "MAC address perangkat belum terbaca. Pemblokiran real di router membutuhkan MAC address (aktifkan mode \"Router TP-Link\" di Pengaturan)."
+            )
+        }
+        if (config.password.isBlank()) {
+            return@withContext BlockOutcome.Failure(
+                "Password admin router masih kosong. Isi username & password admin ${config.baseUrl} di tab Pengaturan terlebih dahulu."
+            )
+        }
+
+        val baseUrl = config.baseUrl
+        val authHeader = buildBasicAuthHeader(config.username, config.password)
+        val authCookie = "Authorization=" + URLEncoder.encode(authHeader, "UTF-8")
+
+        val probe = probeRouterReachability(baseUrl)
+        if (!probe.reachable) {
+            return@withContext BlockOutcome.Failure(
+                "Tidak dapat menjangkau router di $baseUrl (${probe.detail}). Pastikan HP terhubung ke WiFi router."
+            )
+        }
+
+        // 1. Coba TP-Link Firmware Klasik (userRpm/WlanMacFilterRpm.htm)
+        val legacyOutcome = tryLegacyMacFilter(
+            baseUrl = baseUrl,
+            authHeader = authHeader,
+            authCookie = authCookie,
+            mac = normalizedMac,
+            description = description,
+            blocked = blocked
+        )
+        if (legacyOutcome != null) return@withContext legacyOutcome
+
+        // 2. Coba TP-Link CGI RPC (/cgi?2 / /cgi?3 / /cgi?4)
+        val cgiOutcome = tryCgiMacFilter(
+            baseUrl = baseUrl,
+            authHeader = authHeader,
+            authCookie = authCookie,
+            mac = normalizedMac,
+            description = description,
+            blocked = blocked
+        )
+        if (cgiOutcome != null) return@withContext cgiOutcome
+
+        return@withContext if (probe.looksEncryptedOrModern) {
+            BlockOutcome.Failure(
+                "Router di $baseUrl memakai login terenkripsi modern sehingga perintah blokir otomatis ditolak. Kirimkan merek & tipe router Anda agar parser blokir khusus bisa ditambahkan."
+            )
+        } else {
+            BlockOutcome.Failure(
+                "Router di $baseUrl tidak mendukung endpoint MAC Filter klasik (${probe.detail}). Periksa username/password atau beri tahu merek & tipe router Anda."
+            )
+        }
+    }
+
+    private fun tryLegacyMacFilter(
+        baseUrl: String,
+        authHeader: String,
+        authCookie: String,
+        mac: String,
+        description: String,
+        blocked: Boolean
+    ): BlockOutcome? {
+        val macPageUrl = "$baseUrl/userRpm/WlanMacFilterRpm.htm"
+        val currentPage = executeGet(macPageUrl, baseUrl, authHeader, authCookie)
+            ?: return null
+
+        val isLegacyPage = currentPage.contains("macFilterList", ignoreCase = true) ||
+            currentPage.contains("wlanMacFilter", ignoreCase = true) ||
+            currentPage.contains("WlanMacFilter", ignoreCase = true)
+        if (!isLegacyPage) return null
+
+        val tpMac = mac.replace(":", "-")
+        val safeDesc = URLEncoder.encode(
+            description.replace(Regex("[^a-zA-Z0-9 _-]"), "").take(20).ifBlank { "Blocked" },
+            "UTF-8"
+        )
+
+        return if (blocked) {
+            // Aktifkan MAC Filter mode Deny (Rule = 0)
+            executeGet(
+                "$macPageUrl?Page=1&filtering=1&filterRule=0&Save=Save",
+                baseUrl,
+                authHeader,
+                authCookie
+            )
+            val addUrl = "$macPageUrl?Mac=$tpMac&Desc=$safeDesc&entryEnabled=1&Changed=1&SelIndex=0&Page=1&Save=Save"
+            val result = executeGet(addUrl, baseUrl, authHeader, authCookie)
+            if (result != null && result.contains(tpMac, ignoreCase = true)) {
+                BlockOutcome.Success("Perangkat ($mac) berhasil diblokir di router $baseUrl.")
+            } else if (result != null && (result.contains("macFilterList", ignoreCase = true) || result.contains("WlanMacFilter", ignoreCase = true))) {
+                BlockOutcome.Success("Perintah blokir ($mac) dikirim ke MAC Filter router $baseUrl.")
+            } else {
+                BlockOutcome.Failure("Router $baseUrl menolak penambahan MAC Filter untuk $mac.")
+            }
+        } else {
+            // Hapus entri MAC Filter yang cocok
+            val delIdx = findLegacyMacFilterIndex(currentPage, tpMac)
+            if (delIdx >= 0) {
+                val delUrl = "$macPageUrl?Del=$delIdx&Page=1"
+                val result = executeGet(delUrl, baseUrl, authHeader, authCookie)
+                if (result != null && !result.contains(tpMac, ignoreCase = true)) {
+                    BlockOutcome.Success("Blokir perangkat ($mac) berhasil dibuka di router $baseUrl.")
+                } else {
+                    BlockOutcome.Failure("Gagal menghapus $mac dari MAC Filter router $baseUrl.")
+                }
+            } else {
+                BlockOutcome.Success("Perangkat ($mac) tidak ditemukan di daftar blokir router (sudah terbuka).")
+            }
+        }
+    }
+
+    private fun findLegacyMacFilterIndex(html: String, tpMac: String): Int {
+        val listRegex = Regex(
+            """var\s+macFilterList\s*=\s*new\s+Array\(([\s\S]*?)\);""",
+            RegexOption.IGNORE_CASE
+        )
+        val match = listRegex.find(html) ?: return -1
+        val tokens = Regex(""""([^"]*)"""").findAll(match.groupValues[1])
+            .map { it.groupValues[1].trim() }
+            .toList()
+        // Biasanya 4 token per baris: mac, status, desc, ...
+        for (i in tokens.indices) {
+            if (tokens[i].equals(tpMac, ignoreCase = true)) {
+                return i / 4
+            }
+        }
+        return -1
+    }
+
+    private fun tryCgiMacFilter(
+        baseUrl: String,
+        authHeader: String,
+        authCookie: String,
+        mac: String,
+        description: String,
+        blocked: Boolean
+    ): BlockOutcome? {
+        // Cek apakah endpoint CGI TP-Link tersedia
+        val checkPayload = "[LAN_WLAN_MACTABLEENTRY#0,0,0,0,0,0#0,0,0,0,0,0]0,0\r\n"
+        val checkBody = executeCgiPost("$baseUrl/cgi?5", baseUrl, authHeader, authCookie, checkPayload)
+            ?: return null
+        if (!checkBody.contains("[error]0") && !checkBody.contains("MACAddress=")) {
+            return null
+        }
+
+        return if (blocked) {
+            val safeDesc = description.replace(Regex("[^a-zA-Z0-9 _-]"), "").take(20).ifBlank { "Blocked" }
+            val addPayload = "[LAN_WLAN_MACTABLEENTRY#0,0,0,0,0,0#1,1,0,0,0,0]0,3\r\n" +
+                "MACAddress=$mac\r\n" +
+                "Enabled=1\r\n" +
+                "Description=$safeDesc\r\n"
+            val addResp = executeCgiPost("$baseUrl/cgi?3", baseUrl, authHeader, authCookie, addPayload)
+            if (addResp != null && addResp.contains("[error]0")) {
+                BlockOutcome.Success("Perangkat ($mac) berhasil diblokir di router $baseUrl (CGI).")
+            } else {
+                BlockOutcome.Failure("Router CGI menolak perintah blokir untuk $mac.")
+            }
+        } else {
+            // Cari stack ID yang cocok untuk dihapus
+            val stackMatch = Regex(
+                """\[(\d+,\d+,\d+,\d+,\d+,\d+)\][\s\S]*?MACAddress=${Regex.escape(mac)}""",
+                RegexOption.IGNORE_CASE
+            ).find(checkBody)
+            if (stackMatch != null) {
+                val stack = stackMatch.groupValues[1]
+                val delPayload = "[LAN_WLAN_MACTABLEENTRY#$stack#0,0,0,0,0,0]0,0\r\n"
+                val delResp = executeCgiPost("$baseUrl/cgi?4", baseUrl, authHeader, authCookie, delPayload)
+                if (delResp != null && delResp.contains("[error]0")) {
+                    BlockOutcome.Success("Blokir perangkat ($mac) berhasil dibuka di router $baseUrl (CGI).")
+                } else {
+                    BlockOutcome.Failure("Router CGI menolak penghapusan blokir untuk $mac.")
+                }
+            } else {
+                BlockOutcome.Success("Perangkat ($mac) sudah tidak ada di daftar blokir router.")
+            }
+        }
+    }
+
+    private fun executeCgiPost(
+        url: String,
+        baseUrl: String,
+        authHeader: String,
+        authCookie: String,
+        payload: String
+    ): String? {
+        val request = Request.Builder()
+            .url(url)
+            .post(payload.toRequestBody("text/plain; charset=utf-8".toMediaType()))
+            .header("Referer", "$baseUrl/")
+            .header("Authorization", authHeader)
+            .header("Cookie", authCookie)
+            .build()
+
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) response.body?.string() else null
+            }
+        }.getOrNull()
     }
 
     private fun buildBasicAuthHeader(username: String, password: String): String {

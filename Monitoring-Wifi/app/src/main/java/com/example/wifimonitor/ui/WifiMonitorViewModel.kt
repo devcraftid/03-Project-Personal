@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wifimonitor.data.local.DevicePreferences
+import com.example.wifimonitor.data.model.BlockOutcome
 import com.example.wifimonitor.data.model.ConnectedDevice
 import com.example.wifimonitor.data.model.ConnectionMode
 import com.example.wifimonitor.data.model.DeviceEvent
@@ -167,6 +168,52 @@ class WifiMonitorViewModel(application: Application) : AndroidViewModel(applicat
         previousDeviceMap = _uiState.value.devices.associateBy { it.id }
     }
 
+    fun toggleBlockDevice(
+        device: ConnectedDevice,
+        block: Boolean,
+        onResult: (BlockOutcome) -> Unit
+    ) {
+        if (device.isRouter || device.isCurrentPhone) {
+            onResult(BlockOutcome.Failure("Tidak dapat memblokir router atau HP ini sendiri."))
+            return
+        }
+
+        viewModelScope.launch {
+            val config = _uiState.value.config
+            val outcome = tpLinkClient.setDeviceBlocked(
+                config = config,
+                macAddress = device.macAddress,
+                description = device.displayName,
+                blocked = block
+            )
+
+            if (outcome is BlockOutcome.Success) {
+                prefs.setMacBlocked(device.macAddress, block)
+                val event = DeviceEvent(
+                    id = UUID.randomUUID().toString(),
+                    deviceName = device.displayName,
+                    deviceKey = device.id,
+                    ipAddress = device.ipAddress,
+                    type = if (block) EventType.BLOCKED else EventType.UNBLOCKED,
+                    timestampMillis = System.currentTimeMillis()
+                )
+                val updatedEvents = (listOf(event) + _uiState.value.events).take(80)
+                prefs.saveEvents(updatedEvents)
+
+                _uiState.update { state ->
+                    state.copy(
+                        devices = state.devices.map { item ->
+                            if (item.id == device.id) item.copy(isBlocked = block) else item
+                        },
+                        events = updatedEvents
+                    )
+                }
+            }
+
+            onResult(outcome)
+        }
+    }
+
     fun clearEvents() {
         prefs.saveEvents(emptyList())
         _uiState.update { it.copy(events = emptyList()) }
@@ -201,15 +248,19 @@ class WifiMonitorViewModel(application: Application) : AndroidViewModel(applicat
         when (outcome) {
             is ScanOutcome.Success -> {
                 val metaMap = prefs.loadDeviceMetaMap()
+                val blockedMacs = prefs.loadBlockedMacs()
                 val merged = outcome.devices.map { device ->
                     val meta = metaMap[device.id.lowercase()]
+                    val isBlocked = device.macAddress.isNotBlank() &&
+                        blockedMacs.contains(device.macAddress.uppercase())
                     if (meta != null) {
                         device.copy(
                             alias = meta.alias,
-                            isKnown = meta.isKnown || device.isRouter || device.isCurrentPhone
+                            isKnown = meta.isKnown || device.isRouter || device.isCurrentPhone,
+                            isBlocked = isBlocked
                         )
                     } else {
-                        device
+                        device.copy(isBlocked = isBlocked)
                     }
                 }.sortedWith(
                     compareByDescending<ConnectedDevice> { it.isRouter }

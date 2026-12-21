@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.wifimonitor.data.model.BlockOutcome
 import com.example.wifimonitor.ui.WifiMonitorViewModel
 import com.example.wifimonitor.ui.screens.HistoryScreen
 import com.example.wifimonitor.ui.screens.MonitorScreen
@@ -122,6 +123,18 @@ private fun WiFiMonitorApp(vm: WifiMonitorViewModel = viewModel()) {
                     onFilterChange = vm::setFilter,
                     onSearchChange = vm::setSearchQuery,
                     onSaveDeviceDetails = vm::saveDeviceDetails,
+                    onToggleBlockDevice = { device, block, onDone ->
+                        vm.toggleBlockDevice(device, block) { outcome ->
+                            val msg = when (outcome) {
+                                is BlockOutcome.Success -> outcome.message
+                                is BlockOutcome.Failure -> outcome.message
+                            }
+                            onDone()
+                            scope.launch {
+                                snackbarHostState.showSnackbar(msg)
+                            }
+                        }
+                    },
                     onSwitchMode = { mode ->
                         vm.switchMode(mode)
                         scope.launch {
