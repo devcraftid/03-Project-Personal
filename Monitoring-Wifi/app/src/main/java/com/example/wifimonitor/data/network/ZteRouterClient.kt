@@ -116,83 +116,90 @@ class ZteRouterClient {
                 deviceType = DeviceType.ROUTER
             )
 
-            // 2. Kumpulkan kandidat tag: daftar standar ZTE v3 + hasil auto-discovery dari menu HTML
-            val discoveredTags = discoverTagsFromHtml(homeHtml, DEVICE_KEYWORDS)
-            val knownTags = listOf(
+            // 2. Prioritaskan endpoint perangkat asli yang TERBUKTI ada di ZTE F672Y terlebih dahulu!
+            val priorityTags = listOf(
+                "accessdev_homepage_lua.lua",
+                "topo_lua.lua",
                 "accessdev_landevs_lua.lua",
                 "accessdev_ssiddev_lua.lua",
-                "accessdev_homepage_lua.lua",
+                "lan_dhcp_lua.lua",
+                "wlan_homepage_lua.lua",
                 "home_associated_devices_lua.lua",
                 "wlan_client_lua.lua",
                 "wlan_assoc_lua.lua",
                 "wlan_sta_info_lua.lua",
                 "wlan_wlanstatus_lua.lua",
-                "lan_dhcp_lua.lua",
                 "localnet_lan_lua.lua",
                 "status_lan_info_lua.lua",
-                "status_dev_info_lua.lua",
-                "topo_lua.lua",
                 "dhcp_lease_lua.lua",
                 "dhcp_host_lua.lua",
                 "lan_host_lua.lua"
             )
-            val viewTagsToExpand = listOf("localNetStatus", "mmHome", "wlanConfig", "lanConfig", "statusMgr")
-            val expandedFromViews = LinkedHashSet<String>()
+
+            // Coba langsung priorityTags dulu sebelum expand view (lebih cepat & tidak membebani kuota request router)
             val probeDebug = mutableListOf<String>()
-
-            // Coba expand view menu dulu untuk menemukan file .lua asli milik firmware F672Y ini
-            for (viewTag in (discoveredTags.filter { !it.endsWith(".lua") } + viewTagsToExpand).distinct().take(12)) {
-                val viewUrl = "$baseUrl/?_type=menuView&_tag=$viewTag&_=${System.currentTimeMillis()}"
-                val viewBody = executeGet(client, viewUrl, baseUrl) ?: continue
-                val viewToken = extractSessionTokenFromText(viewBody)
-                if (viewToken.isNotBlank()) sessionToken = viewToken
-
-                // Coba langsung parse jika view HTML sudah berisi IP + MAC
-                val directParsed = parseAnyFormat(viewBody, "WiFi / LAN", routerHost)
-                directParsed.forEach { mergeDevice(devicesByKey, it) }
-
-                // Ekstrak semua referensi *_lua.lua / _tag=... dari halaman view
-                expandedFromViews.addAll(discoverTagsFromHtml(viewBody, DEVICE_KEYWORDS))
-            }
-
-            val allLuaTags = (expandedFromViews + discoveredTags + knownTags)
-                .map { it.trim() }
-                .filter { it.isNotBlank() && (it.endsWith(".lua") || it.contains("dev", true) || it.contains("wlan", true) || it.contains("dhcp", true) || it.contains("topo", true) || it.contains("lan", true)) }
-                .distinct()
-                .take(36)
-
-            val dataTypes = listOf("menuData", "vueData", "hiddenData")
-
-            for (tag in allLuaTags) {
-                var gotDataForTag = false
-                for (type in dataTypes) {
-                    val url = "$baseUrl/?_type=$type&_tag=$tag&_sessionTOKEN=$sessionToken&_=${System.currentTimeMillis()}"
-                    val body = executeGet(client, url, baseUrl) ?: continue
-                    if (body.length < 40) continue
+            var rawSampleSnippet = ""
+            for (tag in priorityTags) {
+                for (type in listOf("menuData", "vueData")) {
+                    val urlNoToken = "$baseUrl/?_type=$type&_tag=$tag&_=${System.currentTimeMillis()}"
+                    val body = executeGet(client, urlNoToken, baseUrl) ?: continue
+                    if (body.length < 25) continue
 
                     val parsed = parseAnyFormat(body, inferConnTypeFromTag(tag), routerHost)
                     if (parsed.isNotEmpty()) {
-                        gotDataForTag = true
                         parsed.forEach { mergeDevice(devicesByKey, it) }
                         probeDebug.add("$tag:$type=${parsed.size}")
                         break
-                    } else if (body.contains("<ParaName>") || body.contains("MACAddress", true)) {
-                        probeDebug.add("$tag:$type=xml(0)")
+                    } else if (tag == "accessdev_homepage_lua.lua" || tag == "topo_lua.lua") {
+                        val keys = extractSampleParaNames(body)
+                        if (keys.isNotBlank() && rawSampleSnippet.isBlank()) {
+                            rawSampleSnippet = "$tag($type) keys=[$keys]"
+                        } else if (rawSampleSnippet.isBlank()) {
+                            val clean = body.replace(Regex("\\s+"), " ").take(140)
+                            rawSampleSnippet = "$tag($type) raw=[$clean]"
+                        }
                     }
                 }
-                if (gotDataForTag && devicesByKey.size >= 4) {
-                    // Tetap lanjutkan beberapa tag lagi supaya semua klien 2.4G/5G/LAN terkumpul
-                    continue
+            }
+
+            // Jika priorityTags belum memberi perangkat, expand view menu untuk menemukan tag lain
+            val discoveredTags = discoverTagsFromHtml(homeHtml, DEVICE_KEYWORDS)
+            val expandedFromViews = LinkedHashSet<String>()
+            if (devicesByKey.size <= 1) {
+                val viewTagsToExpand = (discoveredTags.filter { !it.endsWith(".lua") } +
+                    listOf("mmHome", "localNetStatus", "statusMgr")).distinct().take(8)
+                for (viewTag in viewTagsToExpand) {
+                    val viewUrl = "$baseUrl/?_type=menuView&_tag=$viewTag&_=${System.currentTimeMillis()}"
+                    val viewBody = executeGet(client, viewUrl, baseUrl) ?: continue
+                    val viewToken = extractSessionTokenFromText(viewBody)
+                    if (viewToken.isNotBlank()) sessionToken = viewToken
+                    parseAnyFormat(viewBody, "WiFi / LAN", routerHost).forEach { mergeDevice(devicesByKey, it) }
+                    expandedFromViews.addAll(discoverTagsFromHtml(viewBody, DEVICE_KEYWORDS))
+                }
+
+                val extraTags = (expandedFromViews + discoveredTags)
+                    .filter { it.endsWith(".lua") && it !in priorityTags }
+                    .filter { !it.contains("voip", true) && !it.contains("firewall", true) && !it.contains("wan", true) }
+                    .distinct()
+                    .take(24)
+
+                for (tag in extraTags) {
+                    val url = "$baseUrl/?_type=menuData&_tag=$tag&_sessionTOKEN=$sessionToken&_=${System.currentTimeMillis()}"
+                    val body = executeGet(client, url, baseUrl) ?: continue
+                    if (body.length < 25) continue
+                    val parsed = parseAnyFormat(body, inferConnTypeFromTag(tag), routerHost)
+                    if (parsed.isNotEmpty()) {
+                        parsed.forEach { mergeDevice(devicesByKey, it) }
+                        probeDebug.add("$tag=${parsed.size}")
+                    }
                 }
             }
 
             if (devicesByKey.size <= 1) {
-                val sampleTags = (expandedFromViews + discoveredTags).distinct().take(6).joinToString(", ")
                 val debugInfo = buildString {
-                    append("Login ZTE F672Y berhasil, tetapi belum menemukan tabel perangkat aktif.")
-                    if (sampleTags.isNotBlank()) append(" Tag terdeteksi: [$sampleTags].")
-                    if (probeDebug.isNotEmpty()) append(" Probe: ${probeDebug.take(5).joinToString(", ")}.")
-                    append(" Gunakan akun admin router atau kirim info tag di atas.")
+                    append("Login ZTE F672Y berhasil, tetapi belum ada perangkat terbaca dari endpoint.")
+                    if (rawSampleSnippet.isNotBlank()) append(" Info: $rawSampleSnippet.")
+                    if (probeDebug.isNotEmpty()) append(" Probe: ${probeDebug.take(4).joinToString(", ")}.")
                 }
                 return@withContext ScanOutcome.Failure(
                     message = debugInfo,
@@ -580,7 +587,7 @@ class ZteRouterClient {
     ): List<ConnectedDevice> {
         val instanceRegex = Regex("""<Instance>([\s\S]*?)</Instance>""", RegexOption.IGNORE_CASE)
         val paraRegex = Regex(
-            """<ParaName>\s*([^<]+?)\s*</ParaName>\s*<ParaValue>\s*([^<]*?)\s*</ParaValue>""",
+            """<ParaName>\s*([^<]+?)\s*</ParaName>\s*<ParaValue>\s*(?:<!\[CDATA\[([\s\S]*?)\]\]>|([^<]*?))\s*</ParaValue>""",
             RegexOption.IGNORE_CASE
         )
 
@@ -588,23 +595,32 @@ class ZteRouterClient {
         instanceRegex.findAll(xml).forEach { match ->
             val fields = mutableMapOf<String, String>()
             paraRegex.findAll(match.groupValues[1]).forEach { para ->
-                fields[para.groupValues[1].trim().lowercase()] = para.groupValues[2].trim()
+                val value = (para.groupValues[2].ifEmpty { para.groupValues[3] }).trim()
+                fields[para.groupValues[1].trim().lowercase()] = value
             }
 
-            val ip = firstNonBlank(fields, "ipaddress", "ipaddr", "hostip", "ipv4address", "ip")
-            val mac = MacVendorLookup.normalizeMac(
-                firstNonBlank(fields, "macaddress", "macaddr", "mac", "physaddress")
+            val ip = firstNonBlank(
+                fields,
+                "ipaddress", "ipaddr", "hostip", "ipv4address", "ipv4addr",
+                "ip", "lanip", "clientip", "staip", "address"
             )
-            if (!ip.matches(IP_REGEX) || ip == routerHost) {
-                return@forEach
-            }
+            val mac = MacVendorLookup.normalizeMac(
+                firstNonBlank(
+                    fields,
+                    "macaddress", "macaddr", "mac", "physaddress",
+                    "stamac", "clientmac", "devmac", "hostmac", "srcmacaddr"
+                )
+            )
+            val hasValidIp = ip.matches(IP_REGEX) && ip != routerHost
+            val hasValidMac = mac.isNotBlank() && mac != "00:00:00:00:00:00"
+            if (!hasValidIp && !hasValidMac) return@forEach
 
             val activeRaw = firstNonBlank(fields, "active", "status", "online")
             val isOffline = activeRaw == "0" || activeRaw.equals("false", true) || activeRaw.equals("offline", true)
             if (isOffline) return@forEach
 
-            val hostname = firstNonBlank(fields, "hostname", "devname", "name", "aliasname")
-            val iface = firstNonBlank(fields, "interfacetype", "accesstype", "port", "ssid", "alias", "layer2interface")
+            val hostname = firstNonBlank(fields, "hostname", "devname", "name", "aliasname", "devicename", "modelname")
+            val iface = firstNonBlank(fields, "interfacetype", "accesstype", "port", "ssid", "alias", "layer2interface", "ifname")
             val connType = when {
                 iface.contains("5g", true) || iface.contains("wlan5", true) -> "WiFi 5G"
                 iface.contains("2.4", true) || iface.contains("wlan", true) || iface.contains("ssid", true) -> "WiFi 2.4G"
@@ -620,11 +636,12 @@ class ZteRouterClient {
             }
             val lease = firstNonBlank(fields, "leasetime", "remainingleasetime", "expiredtime")
             val vendor = MacVendorLookup.lookupVendor(mac)
+            val displayIp = if (hasValidIp) ip else "-"
 
             devices.add(
                 ConnectedDevice(
                     id = mac.ifBlank { ip }.lowercase(),
-                    ipAddress = ip,
+                    ipAddress = displayIp,
                     macAddress = mac,
                     hostname = hostname,
                     vendor = vendor,
@@ -637,6 +654,15 @@ class ZteRouterClient {
             )
         }
         return devices
+    }
+
+    private fun extractSampleParaNames(xml: String): String {
+        return Regex("""<ParaName>\s*([^<]{1,40}?)\s*</ParaName>""", RegexOption.IGNORE_CASE)
+            .findAll(xml)
+            .map { it.groupValues[1].trim() }
+            .distinct()
+            .take(12)
+            .joinToString(",")
     }
 
     private fun findZteInstanceIdByMac(xml: String, targetMac: String): String {

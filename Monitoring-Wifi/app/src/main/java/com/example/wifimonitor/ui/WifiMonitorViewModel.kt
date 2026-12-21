@@ -133,6 +133,8 @@ class WifiMonitorViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update {
             it.copy(
                 config = newConfig,
+                sourceLabel = newConfig.mode.label,
+                statusDetail = "Menghubungkan...",
                 errorMessage = null,
                 suggestWebView = false,
                 suggestLanScan = false

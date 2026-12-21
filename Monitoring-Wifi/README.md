@@ -43,7 +43,7 @@ app/src/main/java/com/example/wifimonitor/
 ## Download APK
 
 File APK siap install tersedia di:
-- [`releases/TP-Link-WiFi-Monitor-v1.5.0.apk`](releases/TP-Link-WiFi-Monitor-v1.5.0.apk) (Debug APK, v1.5.0, ~16.6 MB, Android 7.0+ / minSdk 24)
+- [`releases/TP-Link-WiFi-Monitor-v1.6.0.apk`](releases/TP-Link-WiFi-Monitor-v1.6.0.apk) (Debug APK, v1.6.0, ~16.6 MB, Android 7.0+ / minSdk 24)
 
 ## Cara Menjalankan (Android Studio)
 
